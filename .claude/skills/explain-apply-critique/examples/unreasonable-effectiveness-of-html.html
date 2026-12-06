@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTML over Markdown, examined</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&family=Kalam:wght@400;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a careful editor's read of a persuasive essay: clear, fair, a little dry.
+   IDEA: a marked-up galley proof. The author's words are highlighted, the explanation is set in ink,
+         the critic writes in red pencil, the applications in blue pencil.
+   PICTURE: two feedback loops side by side; in one the reader's return edge breaks, in the other it closes.
+   COLOUR and TYPE: white paper, black ink, red and blue pencil, one highlighter. Newsreader for reading,
+         Familjen Grotesk for structure, Kalam for pencil notes only, JetBrains Mono for code.
+   LAYOUT: calm 68ch column with a pencil margin on wide screens; margins fold inline under 1000px. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fdfdfb,#14161a);--paper:light-dark(#ffffff,#1b1e23);--ink:light-dark(#151515,#ebe8e2);
+ --soft:light-dark(#55524c,#b2aea6);--rule:light-dark(#dcd9d2,#33373e);
+ --red:light-dark(#c42a1f,#ff7a6b);--blue:light-dark(#1a52c2,#8db0ff);
+ --hi:light-dark(#fff07a,rgba(255,226,74,.26));--hi-ink:light-dark(#151515,#fff4c2);
+ --wash-r:light-dark(#fdeeec,#2a1c1c);--wash-b:light-dark(#edf2fd,#1a2133);
+ --sans:"Familjen Grotesk",system-ui,sans-serif;--serif:"Newsreader",Georgia,serif;
+ --pencil:"Kalam","Comic Neue",cursive;--mono:"JetBrains Mono",ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 var(--serif);overflow-x:clip;accent-color:var(--blue)}
+::selection{background:var(--hi);color:var(--hi-ink)}
+a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:3px}
+h1,h2,h3,h4{font-family:var(--sans);line-height:1.08;text-wrap:balance;margin:0}
+h2{font-size:clamp(30px,4vw,44px);letter-spacing:-.02em;margin:0 0 .5em}
+h3{font-size:22px;letter-spacing:-.01em;margin:2.2em 0 .55em}
+p{margin:0 0 1em}
+code,pre{font-family:var(--mono);font-size:.82em}
+pre{overflow-x:auto;margin:0}
+mark{background:var(--hi);color:var(--hi-ink);padding:.05em .15em;border-radius:2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(5vw,18px)}
+.band{padding-block:clamp(40px,6vw,88px);border-top:1px solid var(--rule)}
+
+/* masthead */
+.mast{padding-block:28px 18px}
+.mast .src{font:500 15px/1.45 var(--sans);color:var(--soft);margin:0}
+.mast h1{font-size:clamp(34px,5.4vw,58px);letter-spacing:-.03em;margin:.35em 0 .25em;max-width:18ch}
+.mast .sub{font:500 19px/1.4 var(--sans);color:var(--soft);margin:0}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:18px;font:500 15px/1.3 var(--sans)}
+.key span{display:inline-flex;gap:8px;align-items:baseline}
+.k-c{font-family:var(--pencil);color:var(--red);font-size:17px}
+.k-a{font-family:var(--pencil);color:var(--blue);font-size:17px}
+
+/* section row */
+nav.toc{position:relative;z-index:5;background:var(--bg);border-block:1px solid var(--rule)}
+nav.toc .scroll{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav.toc a{flex:none;font:600 15px/1 var(--sans);text-decoration:none;padding:15px 12px;color:var(--soft)}
+nav.toc a:hover,nav.toc a.on{color:var(--ink);box-shadow:inset 0 -2px 0 var(--ink)}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+
+/* hero */
+.hero{padding-block:clamp(28px,4vw,52px) clamp(36px,5vw,64px)}
+.shift{font:400 clamp(23px,2.6vw,32px)/1.28 var(--serif);letter-spacing:-.01em;max-width:52ch;margin:0 0 28px;text-wrap:balance}
+.shift b{font-weight:600}
+.loops{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:0;background:var(--paper);border:1px solid var(--rule);border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px -18px rgba(0,0,0,.25)}
+.loops>div{padding:18px 18px 6px}
+.loops>div+div{border-left:1px solid var(--rule)}
+.loops h4{font:700 17px/1.2 var(--sans);margin:0 0 4px}
+.loops svg{display:block;width:100%;height:auto;color:var(--ink)}
+.loops figcaption{grid-column:1/-1;border-top:1px solid var(--rule);padding:12px 18px;font:500 15px/1.45 var(--sans);color:var(--soft)}
+.svgt{font-family:var(--sans);font-size:15px;fill:currentColor}
+.svgp{font-family:var(--pencil);font-size:17px}
+@media(max-width:700px){.loops{grid-template-columns:minmax(0,1fr)}.loops>div+div{border-left:0;border-top:1px solid var(--rule)}}
+
+/* reading column + pencil margin */
+.row{display:grid;grid-template-columns:minmax(0,68ch);column-gap:44px}
+@media(min-width:1000px){.row{grid-template-columns:minmax(0,68ch) minmax(0,250px)}.row>.note{grid-column:2;align-self:start;margin-top:.2em}.row>:not(.note){grid-column:1}}
+.note{font:400 17px/1.35 var(--pencil);color:var(--red);margin:0 0 1.2em}
+.note.blue{color:var(--blue)}
+@media(max-width:999px){.note{padding-left:1.2em;text-indent:-1.2em}.note::before{content:"";display:inline-block;width:.9em;height:.6em;margin-right:.3em;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 12'%3E%3Cpath d='M1 2c4 0 4 8 9 8h6m-3-3 3 3-3 3' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 12'%3E%3Cpath d='M1 2c4 0 4 8 9 8h6m-3-3 3 3-3 3' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}}
+blockquote{margin:0 0 1.2em;padding:0;font-size:1.02em}
+blockquote p{margin:0 0 .3em}
+blockquote cite{font:500 14px/1.3 var(--sans);color:var(--soft);font-style:normal}
+.lede{font-size:21px;line-height:1.5}
+
+/* demos */
+.demo{margin:8px 0 28px;background:var(--paper);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.demo-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--rule);font:500 14px/1.3 var(--sans);color:var(--soft)}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;padding:3px;gap:3px;background:var(--bg)}
+.seg button{font:600 14px/1 var(--sans);border:0;background:none;color:var(--soft);padding:10px 14px;border-radius:6px;cursor:pointer;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:hover:not([aria-pressed=true]){color:var(--ink)}
+.demo-body{padding:18px}
+.md{font-size:13.5px;line-height:1.5;color:var(--ink);white-space:pre}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.opt{border:1px solid var(--rule);border-radius:8px;padding:12px;background:var(--bg)}
+.opt svg{width:100%;height:auto;display:block;color:var(--soft);margin-bottom:10px}
+.opt b{font:700 16px/1.2 var(--sans);display:block}
+.opt small{display:block;font:500 13.5px/1.4 var(--sans);color:var(--soft);margin-top:4px}
+.tag{display:inline-block;font:600 12.5px/1 var(--sans);padding:5px 7px;border-radius:5px;margin-top:8px}
+.tag.g{background:var(--wash-b);color:var(--blue)}.tag.r{background:var(--wash-r);color:var(--red)}
+@media(max-width:600px){.opts{grid-template-columns:minmax(0,1fr)}}
+.fine{font:500 13.5px/1.4 var(--sans);color:var(--soft);padding:0 18px 14px;margin:0}
+
+.tuner{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;align-items:center}
+@media(max-width:700px){.tuner{grid-template-columns:minmax(0,1fr)}}
+.stage{display:grid;place-items:center;min-height:170px;background:var(--bg);border-radius:8px;border:1px dashed var(--rule)}
+.buy{font:700 17px/1 var(--sans);border:0;border-radius:999px;padding:16px 28px;color:#fff;background:#222;cursor:pointer;min-height:48px;transition:background-color var(--dur,300ms) ease-out}
+.buy.pop{animation:pop var(--dur,300ms) cubic-bezier(.2,.9,.3,1.2)}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(var(--amp,1.12))}100%{transform:scale(1)}}
+.ctl{display:grid;gap:14px;font:500 15px/1.3 var(--sans)}
+.ctl label{display:grid;gap:6px}
+.ctl output{font:600 14px var(--mono);color:var(--soft);font-variant-numeric:tabular-nums}
+.ctl .lab{display:flex;justify-content:space-between}
+input[type=range]{width:100%;height:28px}
+.sw{display:flex;gap:10px}
+.sw button{width:40px;height:40px;border-radius:50%;border:2px solid var(--bg);box-shadow:0 0 0 1px var(--rule);cursor:pointer}
+.sw button[aria-pressed=true]{box-shadow:0 0 0 2px var(--ink)}
+
+.out{position:relative;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:14px 14px 14px;margin-top:14px}
+.out pre{white-space:pre-wrap;font-size:13.5px;line-height:1.55;padding-right:84px}
+.copy{position:absolute;top:8px;right:8px;font:600 14px/1 var(--sans);border:1px solid var(--rule);background:var(--paper);color:var(--ink);padding:10px 12px;border-radius:7px;cursor:pointer;min-height:40px}
+.copy:hover{border-color:var(--ink)}.copy.ok{color:var(--blue);border-color:var(--blue)}
+
+/* apply */
+.rule2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:6px 0 30px;max-width:900px}
+.rule2>div{border:1px solid var(--rule);border-radius:10px;padding:16px 18px;background:var(--paper)}
+.rule2 h4{font:700 17px/1.2 var(--sans);margin:0 0 8px}
+.rule2 ul{margin:0;padding-left:1.1em;font-size:17px}
+.rule2 li{margin:.25em 0}
+.use h4{color:var(--blue)}.keep h4{color:var(--soft)}
+@media(max-width:700px){.rule2{grid-template-columns:minmax(0,1fr)}}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.tabs button{font:600 15px/1.2 var(--sans);border:1px solid var(--rule);background:var(--paper);color:var(--soft);border-radius:999px;padding:11px 16px;cursor:pointer;min-height:44px}
+.tabs button[aria-selected=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.tabs button:hover:not([aria-selected=true]){color:var(--ink);border-color:var(--ink)}
+.case{max-width:900px;background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:20px 22px}
+.case dl{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:10px 18px;margin:0}
+.case dt{font:700 15px/1.5 var(--sans);color:var(--blue);padding-top:.15em}
+.case dd{margin:0;font-size:17px}
+@media(max-width:600px){.case dl{grid-template-columns:minmax(0,1fr);gap:2px}.case dd{margin-bottom:10px}}
+.first{max-width:68ch;margin-top:30px}
+.first ol{padding-left:1.3em;margin:0}.first li{margin:.35em 0}
+
+/* critique */
+.steel{max-width:68ch;font-size:19px}
+table.ledger{width:100%;border-collapse:collapse;font:400 16px/1.45 var(--serif);margin:6px 0 10px;background:var(--paper);border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.ledger th{font:700 14px/1.2 var(--sans);text-align:left;color:var(--soft);padding:12px 14px;border-bottom:1px solid var(--rule);background:var(--bg)}
+.ledger td{padding:14px;border-top:1px solid var(--rule);vertical-align:top}
+.ledger td:first-child{width:30%}
+.ledger .kind{font:600 14px/1.3 var(--sans);white-space:nowrap}
+.str{font:700 13.5px/1 var(--sans);display:inline-block;padding:6px 8px;border-radius:5px;white-space:nowrap;margin-bottom:6px}
+.s3{background:var(--wash-b);color:var(--blue)}.s2{background:var(--bg);color:var(--soft);box-shadow:inset 0 0 0 1px var(--rule)}.s1{background:var(--wash-r);color:var(--red)}
+.ledger .why{font:400 16px/1.35 var(--pencil);color:var(--red);display:block}
+@media(max-width:760px){.ledger{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:4px 14px;padding-inline-start:7.6em;text-align:start;width:auto!important}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.2em;font:700 13px/1.6 var(--sans);color:var(--soft)}.stack td:empty{display:none}}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 44px;max-width:1000px}
+@media(max-width:800px){.cols{grid-template-columns:minmax(0,1fr)}}
+.cols ul{padding-left:1.1em;margin:0}.cols li{margin:.45em 0;font-size:17px}
+.verdict{margin-top:34px;max-width:900px;border:2px solid var(--red);border-radius:12px;padding:22px 24px;background:var(--wash-r)}
+.verdict h3{margin:0 0 .4em;color:var(--red)}
+.verdict p{font-size:20px;line-height:1.45;margin:0}
+.verdict small{display:block;font:500 15px/1.45 var(--sans);color:var(--soft);margin-top:12px}
+
+/* check */
+.qs{max-width:72ch;display:grid;gap:12px}
+details{border:1px solid var(--rule);border-radius:10px;background:var(--paper)}
+summary{cursor:pointer;list-style:none;padding:16px 50px 16px 18px;font:600 18px/1.35 var(--sans);position:relative;min-height:44px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";position:absolute;right:20px;top:50%;width:10px;height:10px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-70%) rotate(45deg);transition:transform .2s ease-out}
+details[open] summary::after{transform:translateY(-30%) rotate(-135deg)}
+details>div{padding:0 18px 16px;font-size:17px}
+details .trap{font:400 16.5px/1.35 var(--pencil);color:var(--red);margin-top:.4em}
+
+/* take it back */
+.back{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:28px;align-items:start}
+@media(max-width:860px){.back{grid-template-columns:minmax(0,1fr)}}
+.form{display:grid;gap:16px;font:500 15px/1.3 var(--sans)}
+.form label{display:grid;gap:6px}
+select,textarea{font:400 16px/1.4 var(--sans);color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:11px 12px;min-height:44px;width:100%}
+textarea{min-height:88px;resize:vertical}
+select:hover,textarea:hover{border-color:var(--soft)}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}
+legend{padding:0;margin-bottom:6px}
+.chk{display:flex!important;grid-template-columns:none;gap:10px;align-items:center;min-height:36px;font-weight:400}
+.chk input{width:20px;height:20px;margin:0}
+.back .out{margin:0}
+.back .out pre{min-height:260px}
+
+footer{border-top:1px solid var(--rule);padding:36px 0 60px;font:500 14.5px/1.55 var(--sans);color:var(--soft)}
+footer p{max-width:85ch}
+</style>
+</head>
+<body>
+
+<header class="wrap mast">
+  <p class="src">Thariq Shihipar, Claude Code team at Anthropic · “Using Claude Code: The unreasonable effectiveness of HTML” · May 2026 · <a href="https://claude.dev/blog/using-claude-code-the-unreasonable-effectiveness-of-html">read the original</a></p>
+  <h1>Ask your agent for pages, not notes</h1>
+  <p class="sub">The article explained simply, applied to real work, and critiqued.</p>
+  <div class="key" aria-label="How to read this page">
+    <span><mark>Highlighted</mark> the author’s words</span>
+    <span>Plain ink: the explanation</span>
+    <span class="k-a">Blue pencil: how to use it</span>
+    <span class="k-c">Red pencil: the critic</span>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Sections"><div class="wrap scroll">
+  <a href="#idea">The idea</a><a href="#explain">Explain</a><a href="#apply">Apply</a><a href="#critique">Critique</a><a href="#check">Check yourself</a><a href="#take-it-back">Take it back</a>
+</div></nav>
+
+<main>
+<section class="wrap hero" id="idea">
+  <p class="shift">Agents used to hand us Markdown we could edit. Now they write more than we will read. <b>Ask for an HTML page instead, because a page you actually read, and can answer back to, keeps you in charge of the work.</b></p>
+
+  <figure class="loops" role="group" aria-label="Two feedback loops compared">
+    <div>
+      <h4>Markdown: you drift out of the loop</h4>
+      <svg viewBox="0 0 460 330" role="img" aria-label="Claude Code writes a 300-line Markdown plan, you stop reading at about a hundred lines and reply that it looks fine, so the agent effectively decides alone.">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+        <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--red)"/></marker></defs>
+        <rect x="10" y="118" width="118" height="54" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <text x="69" y="150" text-anchor="middle" class="svgt" font-weight="700">Claude Code</text>
+        <line x1="130" y1="145" x2="178" y2="145" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah)"/>
+        <text x="153" y="134" text-anchor="middle" class="svgt" font-size="13">writes</text>
+        <rect x="182" y="20" width="106" height="236" rx="4" fill="var(--paper)" stroke="currentColor" stroke-width="1.6"/>
+        <text x="235" y="40" text-anchor="middle" class="svgt" font-size="13" font-weight="700">plan.md</text>
+        <g stroke="currentColor" stroke-width="2" opacity=".45">
+          <line x1="196" y1="54" x2="272" y2="54"/><line x1="196" y1="66" x2="262" y2="66"/><line x1="196" y1="78" x2="274" y2="78"/><line x1="196" y1="90" x2="252" y2="90"/>
+          <line x1="196" y1="102" x2="270" y2="102"/><line x1="196" y1="114" x2="258" y2="114"/>
+        </g>
+        <g stroke="currentColor" stroke-width="2" opacity=".14">
+          <line x1="196" y1="138" x2="272" y2="138"/><line x1="196" y1="150" x2="250" y2="150"/><line x1="196" y1="162" x2="270" y2="162"/><line x1="196" y1="174" x2="262" y2="174"/>
+          <line x1="196" y1="186" x2="274" y2="186"/><line x1="196" y1="198" x2="244" y2="198"/><line x1="196" y1="210" x2="268" y2="210"/><line x1="196" y1="222" x2="256" y2="222"/><line x1="196" y1="234" x2="270" y2="234"/>
+        </g>
+        <path d="M176 126c30-4 70 3 118-2" fill="none" stroke="var(--red)" stroke-width="2.2" stroke-linecap="round"/>
+        <text x="235" y="278" text-anchor="middle" class="svgp" fill="var(--red)">reading stops near line 100</text>
+        <line x1="290" y1="145" x2="352" y2="145" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah)"/>
+        <text x="321" y="134" text-anchor="middle" class="svgt" font-size="13">skim</text>
+        <circle cx="392" cy="145" r="36" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <text x="392" y="150" text-anchor="middle" class="svgt" font-weight="700">You</text>
+        <path d="M392 182V306H250" fill="none" stroke="var(--red)" stroke-width="1.8" stroke-dasharray="6 6"/>
+        <path d="M200 306H69V178" fill="none" stroke="var(--red)" stroke-width="1.8" stroke-dasharray="6 6" marker-end="url(#ahr)"/>
+        <path d="M216 296l18 20M234 296l-18 20" stroke="var(--red)" stroke-width="2.4" stroke-linecap="round"/>
+        <text x="322" y="298" text-anchor="middle" class="svgp" fill="var(--red)">“looks fine”</text>
+      </svg>
+    </div>
+    <div>
+      <h4>HTML: the loop closes</h4>
+      <svg viewBox="0 0 460 330" role="img" aria-label="Claude Code builds an HTML page with tabs, a diagram and a control; you read it and adjust it, then copy your choices back as a prompt, so the agent works from your decisions.">
+        <defs><marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--blue)"/></marker>
+        <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <rect x="8" y="118" width="108" height="54" rx="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <text x="62" y="150" text-anchor="middle" class="svgt" font-weight="700">Claude Code</text>
+        <line x1="118" y1="145" x2="166" y2="145" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah2)"/>
+        <text x="142" y="134" text-anchor="middle" class="svgt" font-size="13">builds</text>
+        <rect x="170" y="40" width="132" height="196" rx="6" fill="var(--paper)" stroke="currentColor" stroke-width="1.6"/>
+        <text x="236" y="60" text-anchor="middle" class="svgt" font-size="13" font-weight="700">plan.html</text>
+        <rect x="182" y="70" width="34" height="12" rx="6" fill="currentColor" opacity=".85"/><rect x="220" y="70" width="34" height="12" rx="6" fill="none" stroke="currentColor" opacity=".5"/><rect x="258" y="70" width="32" height="12" rx="6" fill="none" stroke="currentColor" opacity=".5"/>
+        <rect x="182" y="94" width="108" height="64" rx="4" fill="none" stroke="currentColor" opacity=".4"/>
+        <circle cx="206" cy="126" r="11" fill="var(--blue)" opacity=".85"/><line x1="217" y1="126" x2="244" y2="114" stroke="currentColor" stroke-width="1.5"/><line x1="217" y1="126" x2="244" y2="140" stroke="currentColor" stroke-width="1.5"/>
+        <rect x="244" y="106" width="36" height="14" rx="3" fill="none" stroke="currentColor"/><rect x="244" y="132" width="36" height="14" rx="3" fill="none" stroke="currentColor"/>
+        <line x1="182" y1="178" x2="290" y2="178" stroke="currentColor" stroke-width="2" opacity=".35"/><circle cx="246" cy="178" r="7" fill="var(--paper)" stroke="currentColor" stroke-width="2"/>
+        <rect x="182" y="200" width="108" height="24" rx="5" fill="var(--blue)"/>
+        <text x="236" y="216" text-anchor="middle" class="svgt" font-size="12" fill="#fff" font-weight="700">Copy as prompt</text>
+        <line x1="304" y1="145" x2="352" y2="145" stroke="currentColor" stroke-width="1.6" marker-end="url(#ah2)"/>
+        <text x="328" y="134" text-anchor="middle" class="svgt" font-size="13">read</text>
+        <circle cx="392" cy="145" r="36" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <text x="392" y="150" text-anchor="middle" class="svgt" font-weight="700">You</text>
+        <path d="M392 182V306H62V178" fill="none" stroke="var(--blue)" stroke-width="2.2" marker-end="url(#ahb)"/>
+        <text x="236" y="296" text-anchor="middle" class="svgp" fill="var(--blue)">your choices, pasted back</text>
+        <text x="236" y="262" text-anchor="middle" class="svgt" font-size="13" opacity=".7">tabs · diagram · slider</text>
+      </svg>
+    </div>
+    <figcaption>The difference is the return edge. The article’s deepest claim is not that HTML looks better; it is that you keep reading and keep steering.</figcaption>
+  </figure>
+</section>
+
+<section class="band" id="explain"><div class="wrap">
+  <h2>Explained simply</h2>
+  <div class="row">
+    <p class="lede">Markdown made sense when you edited what the agent wrote. Thariq’s point is that you mostly don’t any more: you read plans, reviews and reports, then prompt Claude to change them. Once you stop editing, Markdown’s main advantage is gone and its limits show. Three ideas carry the argument.</p>
+  </div>
+
+  <h3>1. A page can hold far more kinds of information than a text file</h3>
+  <div class="row">
+    <div>
+      <p>Markdown is headings, lists and code blocks. HTML adds tables, colour, drawn diagrams, positions on a canvas, and controls you can touch. When an agent only has Markdown, it fakes the rest with ASCII boxes and arrows, or, the author’s favourite, by describing colours with Unicode characters.</p>
+      <blockquote><p><mark>“there is almost no set of information that Claude can read that you cannot fairly efficiently represent with HTML.”</mark></p><cite>Thariq Shihipar</cite></blockquote>
+    </div>
+    <p class="note">“can represent” is not “is easier to read”. That second step is idea 2.</p>
+  </div>
+
+  <div class="demo" aria-label="Demo: the same content as Markdown and as HTML">
+    <div class="demo-bar"><span>Same content, two formats</span>
+      <span class="seg" role="group" aria-label="Format"><button type="button" data-fmt="md" aria-pressed="false">Markdown</button><button type="button" data-fmt="html" aria-pressed="true">HTML</button></span></div>
+    <div class="demo-body">
+      <pre class="md" id="fmt-md" hidden>## Onboarding: three directions
+
+| Option       | Layout        | Tone     | Trade-off                 |
+|--------------|---------------|----------|---------------------------|
+| A. Checklist | single column | brisk    | fast, but flat            |
+| B. Tour      | overlay steps | friendly | guided, but interrupts    |
+| C. Sandbox   | split view    | playful  | memorable, but slower     |
+
+  A  ┌────────┐   B  ┌────────┐   C  ┌────┬───┐
+     │ [ ] -- │      │  (1)-> │      │    │ # │
+     │ [ ] -- │      │   ___  │      │    │   │
+     └────────┘      └────────┘      └────┴───┘</pre>
+      <div class="opts" id="fmt-html">
+        <div class="opt"><svg viewBox="0 0 120 70" aria-hidden="true"><rect x="2" y="2" width="116" height="66" rx="5" fill="none" stroke="currentColor"/><g fill="none" stroke="currentColor" stroke-width="1.6"><rect x="14" y="14" width="9" height="9" rx="2"/><rect x="14" y="31" width="9" height="9" rx="2"/><rect x="14" y="48" width="9" height="9" rx="2"/></g><g stroke="currentColor" stroke-width="3" opacity=".5"><line x1="30" y1="18.5" x2="92" y2="18.5"/><line x1="30" y1="35.5" x2="80" y2="35.5"/><line x1="30" y1="52.5" x2="86" y2="52.5"/></g></svg><b>A. Checklist</b><small>Single column, brisk tone</small><span class="tag g">Fast</span> <span class="tag r">Flat</span></div>
+        <div class="opt"><svg viewBox="0 0 120 70" aria-hidden="true"><rect x="2" y="2" width="116" height="66" rx="5" fill="none" stroke="currentColor"/><rect x="2" y="2" width="116" height="66" rx="5" fill="currentColor" opacity=".12"/><rect x="30" y="20" width="60" height="32" rx="4" fill="var(--paper)" stroke="currentColor"/><circle cx="42" cy="36" r="6" fill="var(--blue)"/><line x1="54" y1="36" x2="80" y2="36" stroke="currentColor" stroke-width="2"/></svg><b>B. Guided tour</b><small>Overlay steps, friendly tone</small><span class="tag g">Guided</span> <span class="tag r">Interrupts</span></div>
+        <div class="opt"><svg viewBox="0 0 120 70" aria-hidden="true"><rect x="2" y="2" width="116" height="66" rx="5" fill="none" stroke="currentColor"/><line x1="74" y1="2" x2="74" y2="68" stroke="currentColor"/><rect x="84" y="14" width="24" height="18" rx="3" fill="var(--blue)" opacity=".8"/><g stroke="currentColor" stroke-width="3" opacity=".45"><line x1="12" y1="18" x2="60" y2="18"/><line x1="12" y1="30" x2="52" y2="30"/></g></svg><b>C. Sandbox</b><small>Split view, playful tone</small><span class="tag g">Memorable</span> <span class="tag r">Slower</span></div>
+      </div>
+    </div>
+    <p class="fine">Sample content, adapted from the article’s first example prompt (“Generate 6 distinctly different approaches… lay them out… in a grid”).</p>
+  </div>
+
+  <h3>2. Pages get read; long text files don’t</h3>
+  <div class="row">
+    <div>
+      <p>As agents take on bigger jobs, their plans and specs get longer. The author admits he rarely reads past a hundred lines of Markdown, and can’t get colleagues to read it at all. An HTML page can be laid out for reading: tabs, diagrams, links, a mobile layout. And it is easy to share: upload it, send a link, it opens in any browser.</p>
+      <blockquote><p><mark>“The chance of someone actually reading your spec, report or PR writeup is much much higher if it’s in HTML.”</mark></p><cite>Thariq Shihipar</cite></blockquote>
+    </div>
+    <p class="note">This is the load-bearing claim, and it rests on his experience, not a measurement. See the critique.</p>
+  </div>
+
+  <h3>3. A page can talk back</h3>
+  <div class="row">
+    <div>
+      <p>A document only shows. A page can ask: drag these tickets into order, move this slider until the animation feels right, tick the findings you agree with. The trick is to end with an export, a button that turns what you did back into text for Claude. Try it: tune the button below, then copy the prompt.</p>
+      <blockquote><p><mark>“The trick is always to end with an export: a ‘copy as JSON’ or ‘copy as prompt’ button”</mark></p><cite>Thariq Shihipar</cite></blockquote>
+    </div>
+    <p class="note blue">This is what turns reading into steering. Every page you ask for should end with one.</p>
+  </div>
+
+  <div class="demo" aria-label="Demo: tune an animation and export a prompt">
+    <div class="demo-bar"><span>A throwaway tuner, as in the article’s checkout-button example</span></div>
+    <div class="demo-body">
+      <div class="tuner">
+        <div class="stage"><button type="button" class="buy" id="buy">Pay now</button></div>
+        <div class="ctl">
+          <label><span class="lab">Press duration <output id="o-dur">320 ms</output></span><input type="range" id="dur" min="120" max="900" step="20" value="320"></label>
+          <label><span class="lab">Bounce <output id="o-amp">1.12×</output></span><input type="range" id="amp" min="1" max="1.3" step="0.02" value="1.12"></label>
+          <div><span id="sw-l">Colour after press</span><div class="sw" role="group" aria-labelledby="sw-l">
+            <button type="button" data-c="#6d3fe0" aria-label="Purple" aria-pressed="true" style="background:#6d3fe0"></button>
+            <button type="button" data-c="#1f7a4c" aria-label="Green" aria-pressed="false" style="background:#1f7a4c"></button>
+            <button type="button" data-c="#c2410c" aria-label="Orange" aria-pressed="false" style="background:#c2410c"></button></div></div>
+        </div>
+      </div>
+      <div class="out"><button type="button" class="copy" data-copy="tune-out">Copy</button><pre id="tune-out"></pre></div>
+    </div>
+  </div>
+
+  <h3>An everyday comparison</h3>
+  <div class="row">
+    <div>
+      <p>Markdown is the meeting transcript; HTML is the whiteboard. After a good meeting, the photo of the whiteboard explains more than the transcript, because the drawing shows how the parts relate, and people stood at it and changed it together.</p>
+      <p><em>Where the comparison stops working:</em> transcripts are searchable, diffable and cheap. So is Markdown. The whiteboard is better for understanding, worse as a record.</p>
+    </div>
+  </div>
+
+  <h3>What it is not saying</h3>
+  <div class="row">
+    <div>
+      <p><b>Not “never use Markdown.”</b> The author calls himself an “HTML maximalist” and concedes Markdown is cheaper, faster to generate, and far easier to review in version control.</p>
+      <p><b>Not “build an HTML tool or skill.”</b> He worries people will <mark>“turn it into a /html skill or something”</mark>, and says you can just ask for “a HTML file”. The skill lies in knowing what the page should do for you.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="apply"><div class="wrap">
+  <h2>Applied to your work</h2>
+  <div class="row"><p>Who this assumes you are: a developer or lead who uses Claude Code on real projects and has to review what it produces, or hand it to people who won’t open a 300-line file.</p></div>
+
+  <div class="rule2">
+    <div class="use"><h4>Ask for HTML when</h4><ul>
+      <li>someone has to <em>read once and decide</em>: plans, reviews, reports, explainers</li>
+      <li>the content is spatial, comparative or visual</li>
+      <li>you need to pick values that are awkward to type (orderings, colours, timings)</li>
+      <li>a person who won’t open your repo needs to see it</li></ul></div>
+    <div class="keep"><h4>Keep Markdown when</h4><ul>
+      <li>the file lives in the repo and changes are reviewed as diffs</li>
+      <li>the main reader is a model: CLAUDE.md, skills, prompts</li>
+      <li>people edit it by hand, together</li>
+      <li>the answer fits on one screen</li></ul></div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Situations">
+    <button type="button" role="tab" id="t0" aria-controls="case" aria-selected="true">Planning a change</button>
+    <button type="button" role="tab" id="t1" aria-controls="case" aria-selected="false">Reviewing a PR</button>
+    <button type="button" role="tab" id="t2" aria-controls="case" aria-selected="false">Learning unfamiliar code</button>
+    <button type="button" role="tab" id="t3" aria-controls="case" aria-selected="false">Tuning a UI detail</button>
+    <button type="button" role="tab" id="t4" aria-controls="case" aria-selected="false">Triage and sorting</button>
+  </div>
+  <div class="case" id="case" role="tabpanel" aria-labelledby="t0" tabindex="0"></div>
+
+  <div class="first">
+    <h3>Try it in fifteen minutes</h3>
+    <ol>
+      <li>Pick the last Markdown plan or summary Claude gave you that you didn’t finish reading.</li>
+      <li>Ask: “Rewrite this as a single HTML file I’ll read once. Lead with the decision I need to make, draw the main flow as an SVG, and end with a ‘copy as prompt’ button for my choices.”</li>
+      <li>Open it in a browser. Note one thing you noticed that you’d missed in the Markdown. If there is nothing, that is a useful result too: keep Markdown for that kind of file.</li>
+    </ol>
+  </div>
+</div></section>
+
+<section class="band" id="critique"><div class="wrap">
+  <h2>Critiqued</h2>
+  <h3 style="margin-top:0">The strongest version of the argument</h3>
+  <p class="steel">Agents now produce more than people can review, so the scarce resource is human attention. Formats should be judged by whether they get read and acted on, not by how cheap they are to produce. HTML is the richest format every device already renders, it lets the agent choose the right form for each piece of information, and its interactivity lets a person express decisions that are painful to type. All of that pulls the human back into the loop at the moment they were about to rubber-stamp.</p>
+
+  <h3>Claims ledger</h3>
+  <table class="ledger stack">
+    <thead><tr><th>Claim</th><th>Evidence offered</th><th>Kind</th><th>Strength</th></tr></thead>
+    <tbody>
+      <tr><td>HTML can represent almost anything Claude can read, efficiently</td><td>A list of what HTML elements can carry: tables, CSS, SVG, scripts, canvas, images</td><td class="kind">Mechanism</td><td><span class="str s3">Strong</span><span class="why">true for “can represent”; “efficiently” isn’t shown</span></td></tr>
+      <tr><td>People won’t read Markdown past about 100 lines, but will read HTML</td><td>The author’s own habit and his colleagues’</td><td class="kind">Experience</td><td><span class="str s1">Weak as shown</span><span class="why">plausible, unmeasured, and confounded: is it the format or the structure and pictures?</span></td></tr>
+      <tr><td>HTML is easier to share</td><td>Browsers render it; upload to S3 and send a link</td><td class="kind">Mechanism</td><td><span class="str s2">Mixed</span><span class="why">needs hosting and access control; GitHub, Slack and Notion already render Markdown</span></td></tr>
+      <tr><td>Two-way pages keep you in the loop</td><td>Examples: sliders, drag-to-sort, “copy as prompt”</td><td class="kind">Mechanism + experience</td><td><span class="str s3">Strong</span><span class="why">the export makes the claim concrete and testable</span></td></tr>
+      <tr><td>The extra tokens don’t matter</td><td>The 1M-token context window of Opus 4.7</td><td class="kind">Assertion</td><td><span class="str s2">Mixed</span><span class="why">context room isn’t cost or time; he concedes 2 to 4 times longer to generate</span></td></tr>
+      <tr><td>Version control is a real downside</td><td>Conceded: <mark>“HTML diffs are noisy and hard to review”</mark></td><td class="kind">Concession</td><td><span class="str s3">Strong</span><span class="why">and bigger than it sounds for anything that lives in a repo</span></td></tr>
+    </tbody>
+  </table>
+
+  <div class="cols">
+    <div>
+      <h3>What has to be true for it to work</h3>
+      <ul>
+        <li>The agent’s design taste is good enough. The author leans on a frontend design plugin and a house design-system file to stop it being ugly.</li>
+        <li>The document is read, not edited by hand.</li>
+        <li>You have somewhere safe to host links. Internal plans on a public bucket are a leak.</li>
+        <li>Your readers use a browser, not a screen reader on a page full of unlabelled SVG.</li>
+        <li>Time and tokens are cheaper than your attention.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Where it breaks</h3>
+      <ul>
+        <li><b>Files that live in the repo.</b> A design doc reviewed in pull requests becomes unreadable as an HTML diff.</li>
+        <li><b>Files a model reads.</b> CLAUDE.md, skills and prompts are read by agents; markup is noise to them.</li>
+        <li><b>Polish that persuades.</b> A beautiful page feels finished and authoritative. Diagrams can hide a wrong assumption better than a bullet list does.</li>
+        <li><b>Throwaway that isn’t.</b> A one-off page gets bookmarked and becomes the record, without an owner or a way to update it.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>What would change the verdict</h3>
+  <div class="row"><p>A simple test nobody has published: give reviewers the same plan with one planted flaw, half as Markdown and half as HTML, and count who finds it and how long it takes. If HTML readers catch more, the central claim holds. If they only <em>feel</em> more confident, the polish is doing the persuading.</p></div>
+
+  <h3>This page is in tension with the article</h3>
+  <div class="row">
+    <div><p>The author asks people not to rush to a “/html skill”, and this page was made by one. The defence: the skill is about the job (explain, apply, critique), not the format, and it still asks for a fresh page shaped to each piece rather than a template. The criticism stands partly: a skill does fix habits, and the author’s warning is that you learn more by prompting from scratch first.</p></div>
+    <p class="note">fair hit. Use the skill after you have made a few pages by hand.</p>
+  </div>
+
+  <div class="verdict">
+    <h3>Verdict</h3>
+    <p>Adopt HTML for anything a person must read once and decide on, and always end it with an export. Keep Markdown for files that live in the repo or are read by models.</p>
+    <small>Confidence: moderate. The mechanism is sound and the author is candid about the costs, but the key claim, that HTML gets read and understood more, is one person’s experience, and it hasn’t been measured.</small>
+  </div>
+</div></section>
+
+<section class="band" id="check"><div class="wrap">
+  <h2>Check yourself</h2>
+  <div class="row"><p>Try to answer before you open each one.</p></div>
+  <div class="qs">
+    <details><summary>Why did Markdown’s biggest advantage stop mattering?</summary><div><p>Its advantage was that people could edit it easily. The author mostly doesn’t edit agent output any more; he reads it and prompts Claude to change it. An advantage for editing is worth little to someone who only reads.</p></div></details>
+    <details><summary>A teammate says: “So HTML is just prettier Markdown.” What are they missing?</summary><div><p>The return edge. HTML can take input (sliders, sorting, ticking) and export it as a prompt, so the reader steers the agent instead of approving it. The article’s conclusion is about staying in the loop, not looks.</p><p class="trap">tempting wrong answer: “it has more colours and diagrams”, which is true and beside the point</p></div></details>
+    <details><summary>Your design doc lives in the repo and is reviewed in PRs. Should it be HTML?</summary><div><p>Probably not. The author concedes HTML diffs are noisy and hard to review. Keep the source in Markdown, and if people need a readable version, generate an HTML view from it for the review.</p></div></details>
+    <details><summary>What is the weakest link in the argument, and how would you test it?</summary><div><p>That people read and understand HTML more than Markdown. It rests on the author’s experience. Test it: plant one flaw in a plan, give half the reviewers Markdown and half HTML, and compare who finds it and how fast.</p></div></details>
+    <details><summary>What should the last element of almost every page you ask Claude for be?</summary><div><p>An export: “copy as prompt”, “copy as JSON” or “copy diff”, so whatever you decided on the page goes straight back into Claude Code.</p></div></details>
+  </div>
+</div></section>
+
+<section class="band" id="take-it-back"><div class="wrap">
+  <h2>Take it back to Claude Code</h2>
+  <div class="row"><p>This is the article’s own trick applied to the article. Describe your next piece of work and copy a prompt that asks for the right kind of page.</p></div>
+  <div class="back">
+    <form class="form" id="pf" onsubmit="return false">
+      <label>What do you need?<select id="p-job">
+        <option value="plan">A plan I can review before building</option>
+        <option value="review">A review of a pull request</option>
+        <option value="explain">An explainer of code I don’t know</option>
+        <option value="tune">A tuner for a design detail</option>
+        <option value="triage">An editor to sort or triage items</option>
+        <option value="report">A report for my team or leadership</option>
+      </select></label>
+      <label>What is it about?<textarea id="p-about" placeholder="e.g. moving session storage from Redis to Postgres"></textarea></label>
+      <label>Who will read it?<select id="p-who"><option value="me">Just me</option><option value="team">My team</option><option value="lead">Leadership</option></select></label>
+      <fieldset><legend>Include</legend>
+        <label class="chk"><input type="checkbox" id="p-dia" checked> An SVG diagram of the main flow</label>
+        <label class="chk"><input type="checkbox" id="p-sev" checked> Colour-coded risks or findings</label>
+        <label class="chk"><input type="checkbox" id="p-exp" checked> A copy button that exports my choices</label>
+        <label class="chk"><input type="checkbox" id="p-mob"> A layout that works on my phone</label>
+      </fieldset>
+    </form>
+    <div class="out"><button type="button" class="copy" data-copy="p-out">Copy</button><pre id="p-out" aria-live="polite"></pre></div>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <p>Source: Thariq Shihipar, “Using Claude Code: The unreasonable effectiveness of HTML”, first posted on X on 8 May 2026 and published on the Claude blog; companion examples at github.com/anthropics/html-effectiveness. The claude.dev page could not be fetched from where this page was built, so quotes were taken from a public capture of the original post and checked against it word for word.</p>
+  <p>Made with the explain-apply-critique skill. Design follows the Read-mode rules of the Impeccable design skill (Apache 2.0). The onboarding and button demos are sample content.</p>
+</div></footer>
+
+<script>
+{
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+  // format toggle
+  for (const b of $$('[data-fmt]')) b.addEventListener('click', () => {
+    for (const x of $$('[data-fmt]')) x.setAttribute('aria-pressed', String(x === b));
+    $('#fmt-md').hidden = b.dataset.fmt !== 'md';
+    $('#fmt-html').hidden = b.dataset.fmt !== 'html';
+  });
+
+  // tuner
+  const buy = $('#buy'), dur = $('#dur'), amp = $('#amp');
+  let colour = '#6d3fe0', colourName = 'purple';
+  const tune = () => {
+    buy.style.setProperty('--dur', dur.value + 'ms');
+    buy.style.setProperty('--amp', amp.value);
+    $('#o-dur').textContent = dur.value + ' ms';
+    $('#o-amp').textContent = Number(amp.value).toFixed(2) + '×';
+    $('#tune-out').textContent =
+`Update the checkout button's press animation:
+- duration: ${dur.value} ms, ease-out with a slight overshoot
+- scale up to ${Number(amp.value).toFixed(2)}× at 40% of the animation, then settle back to 1×
+- after the press, change the background to ${colourName} (${colour})
+- respect prefers-reduced-motion: skip the bounce, keep the colour change`;
+  };
+  dur.addEventListener('input', tune); amp.addEventListener('input', tune);
+  for (const s of $$('.sw button')) s.addEventListener('click', () => {
+    for (const x of $$('.sw button')) x.setAttribute('aria-pressed', String(x === s));
+    colour = s.dataset.c; colourName = s.getAttribute('aria-label').toLowerCase(); tune();
+  });
+  buy.addEventListener('click', () => {
+    buy.classList.remove('pop'); buy.style.background = '#222';
+    void buy.offsetWidth;
+    buy.classList.add('pop'); buy.style.background = colour;
+    setTimeout(() => { buy.style.background = '#222'; }, Number(dur.value) + 900);
+  });
+  tune();
+
+  // apply cases
+  const cases = [
+    { s: 'Claude has proposed a change that touches several modules, and you need to agree the approach before it writes code.',
+      d: 'Ask for a web of pages, not one plan: first a few distinct approaches side by side, then a deeper page on the one you pick, then the implementation plan. Pass all of them to the session that builds it, and to the one that verifies it.',
+      p: 'Create a thorough implementation plan in a HTML file, be sure to make some mockups, show data flow and add important code snippets I might want to review. Make it easy to read and digest.',
+      w: 'You change at least one decision before any code is written, and the build session needs fewer corrections.', src: true },
+    { s: 'A teammate’s PR touches code you don’t know well, and the GitHub diff isn’t telling you the story.',
+      d: 'Ask for the actual diff rendered with notes in the margin, findings coloured by severity, and the focus on the part you’re least sure of.',
+      p: 'Help me review this PR by creating an HTML artifact that describes it. I\'m not very familiar with the streaming/backpressure logic so focus on that. Render the actual diff with inline margin annotations, color-code findings by severity and whatever else might be needed to convey the concept well.',
+      w: 'You can explain the riskiest change to someone else, and you leave at least one comment you wouldn’t have found in the plain diff.', src: true },
+    { s: 'You need to understand how an existing part of the system works, once, well enough to change it.',
+      d: 'Ask for a single explainer page optimised for one reading: a diagram of the flow, the few code snippets that matter with notes, and a gotchas section.',
+      p: 'I don\'t understand how our rate limiter actually works. Read the relevant code and produce a single HTML explainer page: a diagram of the token-bucket flow, the 3–4 key code snippets annotated, and a "gotchas" section at the bottom. Optimize it for someone reading it once.',
+      w: 'You can predict what happens on an edge case before you check the code.', src: true },
+    { s: 'An animation, colour or spacing value is “not quite right” and describing it in words keeps missing.',
+      d: 'Ask for a throwaway tuner: the component, a few sliders and options, and a button that copies the values you settled on.',
+      p: 'I want to prototype a new checkout button, when clicked it does a play animation and then turns purple quickly. Create a HTML file with several sliders and options for me to try different options on this animation, give me a copy button to copy the parameters that worked well.',
+      w: 'You stop iterating by prompt and paste one set of values that you have already seen working.', src: true },
+    { s: 'You have a pile of tickets, test cases or feedback to sort, and a text list makes it slow.',
+      d: 'Ask for a one-off editor built for exactly this data: drag between buckets, pre-sorted by Claude’s best guess, with an export of the final order.',
+      p: 'I need to reprioritize these 30 Linear tickets. Make me an HTML file with each ticket as a draggable card across Now / Next / Later / Cut columns. Pre-sort them by your best guess. Add a "copy as markdown" button that exports the final ordering with a one-line rationale per bucket.',
+      w: 'The sort takes minutes, and the exported order goes straight back into your tracker or the next prompt.', src: true }
+  ];
+  const esc = t => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const showCase = i => {
+    const c = cases[i];
+    $$('[role=tab]').forEach((t, j) => { t.setAttribute('aria-selected', String(j === i)); t.tabIndex = j === i ? 0 : -1; });
+    $('#case').setAttribute('aria-labelledby', 't' + i);
+    $('#case').innerHTML = `<dl><dt>Situation</dt><dd>${esc(c.s)}</dd><dt>Do this</dt><dd>${esc(c.d)}</dd>
+      <dt>Copy this</dt><dd><div class="out" style="margin:0"><button type="button" class="copy" data-copy="case-p">Copy</button><pre id="case-p">${esc(c.p)}</pre></div>
+      <span style="font:500 13.5px/1.4 var(--sans);color:var(--soft);display:block;margin-top:6px">Example prompt quoted from the article.</span></dd>
+      <dt>It worked if</dt><dd>${esc(c.w)}</dd></dl>`;
+  };
+  const tabs = $$('[role=tab]');
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => showCase(i));
+    t.addEventListener('keydown', e => {
+      const k = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!k) return; e.preventDefault();
+      const n = (i + k + tabs.length) % tabs.length; showCase(n); tabs[n].focus();
+    });
+  });
+  showCase(0);
+
+  // prompt builder
+  const jobs = {
+    plan: 'Create an implementation plan as a single HTML file. Lead with the decisions I need to make, show two or three alternatives where the choice is open, and include the code snippets I should review.',
+    review: 'Help me review this pull request with a single HTML page. Render the actual diff with notes in the margin and focus on the parts that are riskiest or least familiar.',
+    explain: 'Read the relevant code and produce a single HTML explainer page, optimised for someone reading it once: the flow, the 3–4 key snippets annotated, and a "gotchas" section.',
+    tune: 'Build a throwaway HTML tuner for this design detail: the component itself, sliders and options for the values that matter, and a live preview.',
+    triage: 'Build a one-off HTML editor for these items: cards I can drag between buckets, pre-sorted by your best guess, with a short rationale on each.',
+    report: 'Research this across the codebase, git history and any connected tools, then write a single HTML report that leads with the conclusion and what changed.'
+  };
+  const who = { me: 'It is for me; skip background I already know.', team: 'It is for my team; assume they know the codebase but not this change.', lead: 'It is for leadership; lead with impact and risk, keep code out of the first screen.' };
+  const build = () => {
+    const about = $('#p-about').value.trim();
+    const lines = [jobs[$('#p-job').value]];
+    lines.push('Topic: ' + (about || '[describe the work]') + '.');
+    lines.push(who[$('#p-who').value]);
+    if ($('#p-dia').checked) lines.push('Draw the main flow as an inline SVG diagram with labelled arrows.');
+    if ($('#p-sev').checked) lines.push('Colour-code risks or findings by severity, with a legend.');
+    if ($('#p-mob').checked) lines.push('Make it readable on a phone.');
+    if ($('#p-exp').checked) lines.push('End with a "copy as prompt" button that exports my choices on the page so I can paste them back here.');
+    lines.push('Keep it self-contained in one file and open it in my browser when done.');
+    $('#p-out').textContent = lines.join('\n');
+  };
+  $('#pf').addEventListener('input', build); $('#pf').addEventListener('change', build); build();
+
+  // copy buttons
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('.copy'); if (!b) return;
+    const text = document.getElementById(b.dataset.copy).textContent;
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
+    catch { const r = document.createRange(); r.selectNodeContents(document.getElementById(b.dataset.copy)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+    b.classList.add('ok'); setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('ok'); }, 1600);
+  });
+
+  // label stacked table cells for narrow screens
+  for (const t of $$('table.stack')) { const h = [...t.rows[0].cells].map(c => c.textContent); for (const r of [...t.tBodies[0].rows]) [...r.cells].forEach((c, i) => c.dataset.l = h[i] || ''); }
+
+  // section highlight
+  const links = $$('nav.toc a');
+  const io = new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting) links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id)); }, { rootMargin: '-40% 0px -55% 0px' });
+  for (const a of links) { const t = document.querySelector(a.getAttribute('href')); if (t) io.observe(t); }
+}
+</script>
+</body>
+</html>
