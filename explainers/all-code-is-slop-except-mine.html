@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All code is slop, explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Instrument+Sans:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a gardener's field notebook kept by an engineer: calm, exact, a little wry.
+   IDEA: the codebase as a planted bed; workarounds are weeds with runners, checks are root barriers.
+   PICTURE: a cross-section of a bed where one weed spreads underground, or is stopped by a barrier.
+   COLOUR and TYPE: leaf green leads (things that grow), weed magenta is the sharp accent, critic speaks in ink blue; Literata to read, Instrument Sans to label, JetBrains Mono only for code.
+   LAYOUT: one 68ch column; figures break wider; the three voices keep their own marks throughout. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfcf8,#121712);--ink:light-dark(#17201a,#e4eae1);--mute:light-dark(#4e5b52,#a6b2a8);
+--line:light-dark(#dbe2d5,#2b352d);--panel:light-dark(#f0f4ea,#1a221c);
+--leaf:light-dark(#2b6a3c,#7cc690);--bar:light-dark(#2e7d46,#4fa76a);--weed:light-dark(#a8295f,#f08bb8);
+--critic:light-dark(#2f43a8,#a9b7ff);--cpanel:light-dark(#eef0fb,#191c2b);--soil:light-dark(#e7e0d3,#2a2620)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;accent-color:var(--leaf)}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Literata,Georgia,serif;overflow-x:clip}
+::selection{background:color-mix(in srgb,var(--leaf) 30%,transparent)}
+a{color:var(--leaf);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--leaf);outline-offset:2px;border-radius:4px}
+h1,h2,h3,.ui,button,label,nav{font-family:"Instrument Sans",system-ui,sans-serif}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 .3em;text-wrap:balance;font-weight:700;letter-spacing:-.01em}
+h2{font-size:clamp(26px,3.6vw,34px);line-height:1.15;margin:2.4em 0 .5em;text-wrap:balance}
+h3{font-size:20px;line-height:1.3;margin:2em 0 .4em;text-wrap:balance}
+p{margin:0 0 1em}
+.wrap{max-width:68ch;margin:0 auto;padding:0 max(4vw,16px)}
+.hero{max-width:68ch;margin:0 auto;padding:0 max(4vw,16px)}
+@media(min-width:1000px){.hero{max-width:1180px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:48px;align-items:center;margin-top:8px}.hero .shift{margin:0}.hero .loop{grid-template-columns:minmax(0,1fr)}}
+.herofig{margin:1.6em 0}@media(min-width:1000px){.herofig{margin:0}}
+.wide{max-width:960px;margin:1.6em auto;padding:0 max(4vw,16px)}
+header.mast{border-bottom:1px solid var(--line);padding:clamp(28px,5vw,56px) 0 22px;background:
+ linear-gradient(var(--bg),var(--bg)) padding-box,repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 48px)}
+.sub{font-size:20px;color:var(--mute);margin:0 0 .8em}
+.src{font-size:15px;color:var(--mute);margin:0}
+nav.row{display:flex;gap:4px;overflow-x:auto;padding:8px max(4vw,16px);border-bottom:1px solid var(--line);background:var(--bg);font-size:15px;font-weight:600}
+nav.row a{flex:none;padding:10px 12px;text-decoration:none;color:var(--ink);border-radius:6px}
+nav.row a:hover{background:var(--panel)}
+@media(min-width:900px){nav.row{position:sticky;top:0;z-index:5;justify-content:center}}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font:500 14px "Instrument Sans",sans-serif;color:var(--mute);margin:18px 0 0}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:3px;display:inline-block}
+.shift{font-size:clamp(22px,3vw,27px);line-height:1.4;margin:1.2em 0 .6em;text-wrap:pretty}
+.shift b{color:var(--leaf)}
+blockquote.q{margin:1.4em 0;padding:0 0 0 1.6em;position:relative;font-style:italic}
+blockquote.q::before{content:"\201C";position:absolute;left:-.05em;top:-.25em;font:700 2.6em/1 Literata,serif;color:var(--mute);font-style:normal}
+blockquote.q cite{display:block;font:500 14px "Instrument Sans",sans-serif;font-style:normal;color:var(--mute);margin-top:.4em}
+blockquote.q cite a{color:var(--mute)}
+.toggle{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--line);border-radius:10px;margin:0 0 14px;background:var(--panel)}
+.toggle button,.tabs button{font:600 15px "Instrument Sans",sans-serif;min-height:44px;padding:0 14px;border:0;border-radius:7px;background:transparent;color:var(--ink);cursor:pointer}
+.toggle button:hover,.tabs button:hover{background:color-mix(in srgb,var(--leaf) 12%,transparent)}
+.toggle button[aria-pressed=true],.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+button:active{transform:translateY(1px)}
+figure{margin:0}
+figcaption{font:400 14px/1.5 "Instrument Sans",sans-serif;color:var(--mute);margin-top:10px}
+.loop{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;list-style:none;padding:0;margin:0;counter-reset:s}
+.loop li{position:relative;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg);font:500 15px/1.35 "Instrument Sans",sans-serif}
+.loop li small{display:block;font-weight:400;color:var(--mute);margin-top:4px;font-size:13.5px}
+.loop li.hot{border-color:var(--weed);box-shadow:inset 0 0 0 1px var(--weed)}
+.loop li.good{border-color:var(--leaf);box-shadow:inset 0 0 0 1px var(--leaf)}
+.loop li.back{border-style:dashed}
+.arrow{font:600 13px "Instrument Sans",sans-serif;color:var(--mute)}
+[hidden]{display:none!important}
+.bed{width:100%;height:auto;display:block;color:var(--ink)}
+pre{overflow-x:auto;background:var(--panel);border-radius:8px;padding:14px 16px;font:14px/1.55 "JetBrains Mono",monospace;margin:0 0 1em}
+code{font:.88em "JetBrains Mono",monospace;overflow-wrap:anywhere}
+pre,code{font-variant-ligatures:none}
+@media(min-width:1000px){header.mast .wrap{max-width:1180px}header.mast .sub,header.mast .src{max-width:68ch}}
+.note{font:400 14px/1.5 "Instrument Sans",sans-serif;color:var(--mute)}
+.err{color:var(--weed)}.ok{color:var(--leaf)}
+.pyr{display:grid;gap:6px;justify-items:center;margin:6px 0 0}
+.pyr button{min-height:48px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font:600 15px "Instrument Sans",sans-serif;cursor:pointer;padding:6px 10px;line-height:1.2}
+.pyr button small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.pyr button[aria-pressed=true]{background:var(--leaf);color:var(--bg);border-color:var(--leaf)}
+.pyr button[aria-pressed=true] small{color:var(--bg)}
+.pyr button:hover{border-color:var(--leaf)}
+.tierinfo{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-top:12px;font-size:16px}
+.cost{font:500 13px "Instrument Sans",sans-serif;color:var(--mute);text-align:center;margin-top:4px}
+.box{border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:1.2em 0}
+.box h3{margin-top:0}
+.rule{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:600px){.rule{grid-template-columns:minmax(0,1fr)}}
+.rule div{border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.rule b{font-family:"Instrument Sans",sans-serif;display:block;margin-bottom:4px}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:4px}
+.tabs button{flex:none;border:1px solid var(--line)}
+.panel{border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-top:8px}
+.panel h3{margin-top:0}
+.copyrow{display:flex;justify-content:flex-end;margin:-4px 0 6px}
+.copy{font:600 14px "Instrument Sans",sans-serif;min-height:44px;min-width:88px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+.copy:hover{border-color:var(--leaf)}
+.critic{background:var(--cpanel);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 0 40px;margin-top:2.4em}
+.critic h2{color:var(--critic)}
+.tag{display:inline-flex;align-items:center;gap:6px;font:700 13px "Instrument Sans",sans-serif;letter-spacing:.02em;color:var(--critic);border:1.5px solid var(--critic);border-radius:999px;padding:2px 10px;margin-top:2.2em}
+table{border-collapse:collapse;width:100%;font:15px/1.45 "Instrument Sans",sans-serif}
+th,td{text-align:left;vertical-align:top;padding:10px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--mute);font-size:14px}
+td:first-child{font-family:Literata,serif}
+.st{font-weight:700;white-space:nowrap}
+.st.s{color:var(--leaf)}.st.m{color:var(--critic)}.st.w{color:var(--weed)}
+.bars{display:grid;gap:6px;margin:8px 0}
+.br{display:grid;grid-template-columns:3.2em minmax(0,1fr) 4.4em;align-items:center;gap:10px;font:500 14px "Instrument Sans",sans-serif;font-variant-numeric:tabular-nums;border-radius:6px;padding:2px 0;position:relative}
+.br .t{height:18px;border-bottom:1px solid var(--line)}
+.br .f{height:18px;background:var(--bar);border-radius:0 4px 4px 0}
+.br .v{text-align:right;color:var(--ink)}
+.br:hover,.br:focus-visible{background:var(--panel)}
+.tip{position:absolute;right:0;top:-34px;background:var(--ink);color:var(--bg);font:500 13px "Instrument Sans",sans-serif;padding:5px 9px;border-radius:6px;pointer-events:none;white-space:nowrap;z-index:2}
+.verdict{font-size:21px;line-height:1.45;border:2px solid var(--critic);border-radius:12px;padding:16px 18px;background:var(--bg)}
+details{border:1px solid var(--line);border-radius:10px;padding:0 16px;margin:10px 0;background:var(--bg)}
+summary{cursor:pointer;min-height:44px;padding:12px 0;font:600 16px/1.4 "Instrument Sans",sans-serif}
+details[open] summary{border-bottom:1px solid var(--line);margin-bottom:12px}
+details .ans{padding-bottom:10px}
+form.rt{display:grid;gap:14px}
+form.rt label,.fs legend{font-weight:600;font-size:15px;display:block;margin-bottom:4px}
+textarea,input[type=text],select{width:100%;font:16px Literata,serif;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+textarea{min-height:76px;resize:vertical}
+.fs{border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.fs label{font-weight:400;display:flex;gap:10px;align-items:flex-start;min-height:36px;padding:4px 0;font-family:Literata,serif;font-size:16px}
+.fs input{width:20px;height:20px;margin-top:3px;flex:none}
+#out,.panel pre{white-space:pre-wrap}#out{min-height:120px}
+footer{border-top:1px solid var(--line);margin-top:4em;padding:24px 0 48px;font:400 14px/1.6 "Instrument Sans",sans-serif;color:var(--mute)}
+.scroll{overflow-x:auto}
+@media(max-width:600px){body{font-size:16px}table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.2em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.8em;margin-inline-start:-7.2em;white-space:normal;color:var(--mute);font:600 12.5px "Instrument Sans",sans-serif}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.runner{transition:opacity .4s ease-out}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="mast"><div class="wrap">
+  <h1>All code is slop (except mine)</h1>
+  <p class="sub">Lauren Tan’s talk on trusting coding agents, explained, applied and critiqued</p>
+  <p class="src">Lauren Tan (“Potato”, @poteto), Grok Bot team at SpaceXSI · AI Engineer talk, 17:31 · video dated 14 Nov 2026 · <a href="https://www.youtube.com/watch?v=O_zcc6Xl12g">watch the talk</a> · <a href="https://ai.engineer/talks/O_zcc6Xl12g-all-code-is-slop-except-mine">AI Engineer page and write-up</a></p>
+  <div class="key" aria-label="How to read this page">
+    <span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 12V7c0-3 2-5 4-5M8 12V7c0-3 2-5 4-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Tan’s words, quoted</span>
+    <span><i class="sw" style="background:var(--leaf)"></i>Explainer: plain restatement</span>
+    <span><i class="sw" style="background:var(--critic)"></i>Critic: ratings and objections</span>
+  </div>
+</div></header>
+
+<nav class="row" aria-label="Sections"><a href="#explain">Explain</a><a href="#apply">Apply</a><a href="#critique">Critique</a><a href="#check">Check</a><a href="#take">Take it back</a></nav>
+
+<main>
+<div class="hero">
+  <p class="shift"><b>Before</b>, when a coding agent got something wrong, you corrected it, maybe added a line to the rules file, and kept reading every diff. <b>Tan says</b>: make each repeated mistake impossible to write, or caught automatically, in the code itself, and review what a change <em>does</em> instead of every line. <b>Because</b> agents copy whatever the repo shows them, and nobody can read 300 pull requests a day.</p>
+
+
+<div class="herofig">
+<figure>
+  <div class="toggle" role="group" aria-label="Where corrections go">
+    <button type="button" aria-pressed="true" data-loop="prose">Corrections go in prose</button>
+    <button type="button" aria-pressed="false" data-loop="code">Corrections go in code</button>
+  </div>
+  <ol class="loop" id="loop-prose">
+    <li>Agent writes a change<small>copying patterns it finds in the repo</small></li>
+    <li class="hot">You read the diff<small>3 PRs a day in 2024; about 300 now</small></li>
+    <li>You spot a mistake<small>and explain the fix</small></li>
+    <li>A line goes in the rules file, or a comment<small>nothing enforces it</small></li>
+    <li class="hot back">Next agent repeats it<small>the workaround now looks like house style</small></li>
+  </ol>
+  <ol class="loop" id="loop-code" hidden>
+    <li>Agent writes a change<small>in a repo with the weeds pulled</small></li>
+    <li class="good">A check fails and says what to fix<small>lint rule, type, banned API</small></li>
+    <li>Agent fixes the cause<small>not a patch around it</small></li>
+    <li class="good">Agent runs the app and records proof<small>screenshot, video, diagram</small></li>
+    <li>You review the proof<small>and open the diff when it looks wrong</small></li>
+    <li class="back">A new kind of mistake?<small>it becomes the next check</small></li>
+  </ol>
+  <figcaption>Tan’s “low trust / high trust” loop, redrawn. The red box is the bottleneck; green boxes are where trust is earned. The step “where corrections go” is the explainer’s addition to make her point visible.</figcaption>
+</figure>
+</div>
+</div>
+
+<div class="wrap">
+<blockquote class="q">the job of a software engineer, the meta of being a software engineer is figuring out how to maintain or even improve the quality of your code while massively increasing your productivity.<cite>Tan, <a href="https://www.youtube.com/watch?v=O_zcc6Xl12g&amp;t=71s">1:11</a></cite></blockquote>
+
+<h2 id="explain">Explain: three ideas</h2>
+
+<h3>1. Your repo is the example the next agent copies</h3>
+<p>Agents write from what they read, and your codebase is one of the biggest things they read. A workaround left in place looks like the house style, so the next agent copies it, and each copy makes the next one more likely. Tan’s case: at Cursor, a zero-delay <code>setTimeout</code> fixed a flicker on 9 September. By 3 October it had been copied into a shared module; by 17 October there were 183 timers, and creating and destroying them caused garbage-collection pauses users felt as lag.</p>
+<p>The comments made it worse. Each copy carried a note explaining why this one was justified, so the workaround looked deliberate.</p>
+<blockquote class="q">any workarounds, … deprecated code, … it's now likely to be just copied by the next agent since it looks like the established pattern in your codebase.<cite>Tan, <a href="https://www.youtube.com/watch?v=O_zcc6Xl12g&amp;t=266s">4:26</a></cite></blockquote>
+</div>
+
+<div class="wide">
+<figure>
+  <div class="toggle" role="group" aria-label="What the next agent sees">
+    <button type="button" aria-pressed="true" data-bed="weed">A justified workaround</button>
+    <button type="button" aria-pressed="false" data-bed="fence">A check that answers back</button>
+  </div>
+  <svg class="bed" viewBox="0 0 720 210" role="img" aria-label="A garden bed in cross-section. One workaround plant sends runners underground to three copies; with a check in place, a barrier stops the runners and the copies are gone.">
+    <rect x="0" y="120" width="720" height="90" fill="var(--soil)"/>
+    <line x1="0" y1="120" x2="720" y2="120" stroke="currentColor" stroke-width="2"/>
+    <g id="plant0"><path d="M90 120 V70" stroke="var(--weed)" stroke-width="4"/><path d="M90 92 q-26 -6 -32 -26 q24 2 32 20 M90 82 q24 -8 30 -28 q-24 4 -30 22" fill="var(--weed)"/></g>
+    <g class="runner" id="runners"><path d="M90 122 q60 40 140 10 q70 -26 140 6 q70 30 160 -6" fill="none" stroke="var(--weed)" stroke-width="3" stroke-dasharray="7 6"/>
+      <g fill="var(--weed)"><path d="M230 120 V84" stroke="var(--weed)" stroke-width="4"/><path d="M230 100 q-22 -4 -26 -22 q20 2 26 16 M230 92 q20 -6 24 -24 q-20 4 -24 18"/>
+      <path d="M370 120 V84" stroke="var(--weed)" stroke-width="4"/><path d="M370 100 q-22 -4 -26 -22 q20 2 26 16 M370 92 q20 -6 24 -24 q-20 4 -24 18"/>
+      <path d="M530 120 V84" stroke="var(--weed)" stroke-width="4"/><path d="M530 100 q-22 -4 -26 -22 q20 2 26 16 M530 92 q20 -6 24 -24 q-20 4 -24 18"/></g>
+      <text x="380" y="44" font-family="Instrument Sans" font-size="30" fill="currentColor" text-anchor="middle">copy → copy → copy: 183 timers</text></g>
+    <g class="runner" id="fence" opacity="0"><rect x="150" y="96" width="10" height="104" rx="2" fill="var(--leaf)"/>
+      <g fill="var(--leaf)"><path d="M300 120 V90" stroke="var(--leaf)" stroke-width="4"/><circle cx="300" cy="82" r="12"/><path d="M460 120 V90" stroke="var(--leaf)" stroke-width="4"/><circle cx="460" cy="82" r="12"/><path d="M610 120 V90" stroke="var(--leaf)" stroke-width="4"/><circle cx="610" cy="82" r="12"/></g>
+      <text x="420" y="40" font-family="Instrument Sans" font-size="30" fill="currentColor" text-anchor="middle">the barrier stops the runners</text></g>
+    <text x="90" y="170" font-family="Instrument Sans" font-size="26" fill="currentColor" text-anchor="middle">one fix</text>
+  </svg>
+  <div id="bed-weed">
+<pre><span class="note">// release later, in case it comes back</span>
+setTimeout(() =&gt; release(id), 0)
+<span class="err">agent: "it would be a larger change"</span></pre>
+    <p class="note">What the next agent reads: working code, plus a reason that sounds sanctioned. From Tan’s slide “quick fixes considered harmful”.</p>
+  </div>
+  <div id="bed-fence" hidden>
+<pre><span class="err">error</span>  setTimeout(…, 0) defers work to hide an ordering problem.
+       Fix the update order where the state changes, then remove the timer.</pre>
+    <p class="note">What the next agent hits instead: a failure at the moment it writes the pattern, with the root cause named. <b>This message is illustrative, written for this page</b>; the talk describes lint messages like it but doesn’t show one.</p>
+  </div>
+  <figcaption>The weed picture is Tan’s own analogy (“each copy makes the next copy more likely”). The Grok Bot team cut comments from 65,824 on 31 July to 1,227 at the time of the talk.</figcaption>
+</figure>
+</div>
+
+<div class="wrap">
+<h3>2. Fix a repeated correction once, in code, not in prose</h3>
+<p>Tan’s “inverse pyramid” says where to spend effort. At the wide top are decisions made once in code that then apply to every change, including the ones nobody reads: an API that can’t be misused, a lint rule, a type, a test. Lower and narrower: verification, then prose (rules, skills, AGENTS.md), then human review, the most expensive layer, at the tip.</p>
+<p>The Grok Bot team’s examples: React’s <code>useEffect</code> is banned in product code and allowed only inside their framework, Dune. Main-process and renderer code live in two top-level folders, and a lint rule bans imports between them. About 99% of comments are banned. The lint rules grew from 7 to 167 between July and November.</p>
+</div>
+<div class="wide">
+<figure>
+  <div class="pyr" role="group" aria-label="Tan's inverse pyramid, widest layer first">
+    <button type="button" style="width:100%" aria-pressed="true" data-t="0">Codebase<small>API design, architecture, refactoring</small></button>
+    <button type="button" style="width:84%" aria-pressed="false" data-t="1">Static analysis<small>lints, types, compilers, tests, CI</small></button>
+    <button type="button" style="width:68%" aria-pressed="false" data-t="2">Verification<small>runtime, formal</small></button>
+    <button type="button" style="width:52%" aria-pressed="false" data-t="3">Prose<small>rules, skills, AGENTS.md</small></button>
+    <button type="button" style="width:36%" aria-pressed="false" data-t="4">Human review</button>
+  </div>
+  <p class="cost">cost rises toward the tip ↓</p>
+  <div class="tierinfo" id="tierinfo" aria-live="polite"></div>
+  <figcaption>Layers and their labels from Tan’s slide “the poteto pyramid”. Choose a layer to see what the Grok Bot team put there.</figcaption>
+</figure>
+</div>
+<div class="wrap">
+<blockquote class="q">whenever you're correcting your agent, think about how you can make that a deterministic check instead of adding another line to your rules or your [AGENTS.md] because it's far more reproducible when it's in code and it lets you trust it more.<cite>Tan, <a href="https://www.youtube.com/watch?v=O_zcc6Xl12g&amp;t=190s">3:10</a></cite></blockquote>
+<blockquote class="q">this problem has now been categorically eliminated and we never need to catch that during code review again.<cite>Tan on banning <code>useEffect</code> in product code, <a href="https://www.youtube.com/watch?v=O_zcc6Xl12g&amp;t=362s">6:02</a></cite></blockquote>
+
+<h3>3. Review what a change does, not every line</h3>
+<p>Once checks catch the recurring mistakes, review shrinks to looking at evidence: videos, screenshots, diagrams, proofs. That needs three things. The agent can run the app and use real debugging tools (Chrome DevTools Protocol). A <strong>feature map</strong> lists every feature as users see it, so “the thingy in the left sidebar” means one thing. And a reusable command-line driver means the agent doesn’t relearn how to operate the app each time.</p>
+<pre>$ app aria-click --accessible-name "Settings"
+$ app snapshot
+$ app screenshot proof.png</pre>
+<p>Beyond that the team is trying formal methods: TLA+ for notifications across devices, Lean for a virtualization algorithm, and property-based UI tests with Bombadil. Most of the token budget goes here. Tan cites Cindy Sridharan, who now spends 70% of her daily tokens verifying patches, and says her own split is similar.</p>
+<blockquote class="q">our code review process has now really shrunk into looking at verification artifacts instead.<cite>Tan, <a href="https://www.youtube.com/watch?v=O_zcc6Xl12g&amp;t=589s">9:49</a></cite></blockquote>
+<blockquote class="q">none of these things here are new or novel techniques that we've never had before.<cite>Tan, <a href="https://www.youtube.com/watch?v=O_zcc6Xl12g&amp;t=743s">12:23</a>: the techniques were always good; agents made them cheap enough to write and maintain</cite></blockquote>
+
+<h3>The order matters: automate last</h3>
+<p>The payoff is an outer loop. Each Grok Bot release starts a fuzzing run that uses the app like a user, opens a fix PR for each bug it finds and merges it automatically. Tan only trusts that because every fix lands in a codebase that constrains it and checks it. Do it the other way round and you scale the mess.</p>
+<blockquote class="q">if your inner coding loop … produces slop, then automating that loop just produces more slop<cite>Tan, <a href="https://www.youtube.com/watch?v=O_zcc6Xl12g&amp;t=935s">15:35</a></cite></blockquote>
+
+<div class="box">
+<h3>An analogy, and where it stops</h3>
+<p>A “drive carefully” sign versus a guardrail. Drivers skim signs; a guardrail works on every car, including the one whose driver read nothing. Rules files and comments are signs. Lint rules and APIs that can’t be misused are guardrails.</p>
+<p><strong>Where it stops working:</strong> a guardrail only stops the crash you foresaw, and it can’t tell whether the driver is heading to the right town. That second question, whether the change does what was meant, is why Tan adds verification on top.</p>
+</div>
+
+<h3>What it is not saying</h3>
+<p><strong>Not “delete your rules and skills.”</strong> Prose stays in the pyramid, for decisions that need judgement. It is the smallest layer, not an empty one.</p>
+<p><strong>Not “stop reading code and automerge everything.”</strong> One of Tan’s slides is titled “yes, you should read the code sometimes”, and automerge came last, after six months of building checks.</p>
+
+<h2 id="apply">Apply it</h2>
+<p class="note">Written for someone who works with coding agents every day and keeps a repo of agent skills. If that isn’t you, the decision rule still holds.</p>
+<div class="rule">
+  <div><b class="ok">Use it when</b>you’ve made the same correction twice, and a machine could spot the mistake from the code, the file layout or the running app.</div>
+  <div><b class="err">Don’t, yet, when</b>the mistake depends on intent or taste no check can see (keep it in prose or review), or the pattern isn’t settled, since a rule written in week one freezes a guess. Don’t automerge while agents still need regular correction.</div>
+</div>
+
+<h3>Worked applications</h3>
+<div class="tabs" role="tablist" aria-label="Situations" id="tabs"></div>
+<div id="panels"></div>
+
+<div class="box">
+<h3>Your first 15 minutes</h3>
+<p>Open your rules file (CLAUDE.md, AGENTS.md or a SKILL.md). Pick the line you’ve had to repeat most. Ask your agent to turn it into a lint rule or a test whose failure message says what to do instead. Seed one violation and watch the check fail. Then delete the line.</p>
+</div>
+</div>
+
+<section class="critic" aria-labelledby="critique">
+<div class="wrap">
+<p class="tag"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10l1-3 5-5 2 2-5 5z" fill="currentColor"/></svg>Critic</p>
+<h2 id="critique" style="margin-top:.3em">Critique: fair first, then hard</h2>
+
+<h3>Steelman</h3>
+<p>Agents now write more code than anyone can read, so a reviewer’s attention is the scarce resource. A decision made once in code applies to every future change at no extra attention, including changes nobody reads. Prose costs attention every time and binds nothing. Because the repository is what the agent imitates, cleaning it compounds: each fix removes a bad example as well as a bug. Review moves to what people still do best, judging behaviour and intent from evidence. On this argument, quality and speed stop trading off, because the checks scale with the number of agents.</p>
+
+<h3>Claims ledger</h3>
+<p class="note">Rated on how well the talk supports each claim, not on whether it is true. A claim rated weak may well be right.</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Claim</th><th>Evidence offered</th><th>Kind</th><th>Strength</th></tr></thead>
+<tbody>
+<tr><td>Agents copy what the repo shows them, so workarounds spread.</td><td>Cursor timers: one fix on 9 Sep, 183 timers by 17 Oct.</td><td>Experience, mechanism</td><td><span class="st s">Strong.</span> Fits how agents use context; one case, but a dated, specific one.</td></tr>
+<tr><td>Turning corrections into lint rules or API changes “categorically” removes a mistake.</td><td><code>useEffect</code> ban, folder import ban, 7 → 167 rules.</td><td>Mechanism, experience</td><td><span class="st s">Strong</span> for mistakes a tool can detect. Silent on those it can’t, and on agents disabling or routing around rules.</td></tr>
+<tr><td>Banning ~99% of comments helps.</td><td>65,824 → 1,227 comments; reasons: stale, unread, unenforceable.</td><td>Data (count), assertion (effect)</td><td><span class="st w">Weak.</span> The count shows the cut happened, not that quality rose; lint rules arrived over the same months.</td></tr>
+<tr><td>Trust comes from verification, and most tokens should go there.</td><td>Sridharan’s 70% (as shown on Tan’s slide); Tan says hers is similar.</td><td>Experience</td><td><span class="st m">Mixed.</span> Two practitioners agree; no comparison of results with and without.</td></tr>
+<tr><td>Agents make formal methods and property tests affordable.</td><td>TLA+, Lean, Bombadil in use; “quite a few bugs” found.</td><td>Experience</td><td><span class="st m">Mixed.</span> Early, uncounted; Tan herself says “it's certainly not a silver bullet”.</td></tr>
+<tr><td>The result is speed without lost quality.</td><td>Team PRs 809 → 10,926 a month; reverts steady at about 0.5%; startup, typing and chat switching faster than at launch.</td><td>Data, self-reported</td><td><span class="st m">Mixed.</span> Real numbers, but reverts miss bugs fixed in a later PR, the speed gains come without figures, and models, team size and PR size changed over the same months.</td></tr>
+<tr><td>Automerging fixes from release fuzzing is safe here.</td><td>“our code base is good enough that pull requests tend to just be good by default.”</td><td>Assertion</td><td><span class="st w">Weak</span> as shown: no data on what the automerged fixes did.</td></tr>
+<tr><td>“It will take you much less time than I did.”</td><td>None given.</td><td>Assertion</td><td><span class="st w">Weak.</span> Plausible, since tooling now exists, but unsupported.</td></tr>
+</tbody></table>
+</div>
+
+<h3>What the numbers show</h3>
+<div class="toggle" role="group" aria-label="Which series">
+  <button type="button" aria-pressed="true" data-s="team">Team PRs merged</button>
+  <button type="button" aria-pressed="false" data-s="tan">Tan’s PRs shipped</button>
+</div>
+<figure>
+  <div class="bars" id="bars" aria-describedby="barcap"></div>
+  <figcaption id="barcap"></figcaption>
+</figure>
+<details><summary>Show the numbers as a table</summary><div class="ans scroll" id="bartable"></div></details>
+<p>Tan’s 3,127 in October would be about 29% of the team’s 10,926, if “shipped” and “merged” count the same thing. The slides captured on the talk page stop at this chart, so the revert rate and the speed gains rest on what Tan says, without a series behind them.</p>
+
+<h3>Hidden assumptions</h3>
+<p><strong>You control the framework.</strong> Dune is the team’s own; Grok Bot was a young app built by people who had learned these lessons at Cursor. In a legacy codebase, or a monorepo you share with other teams, “clean up the old copies” costs far more.</p>
+<p><strong>The mistakes that matter show in the code’s shape.</strong> Hooks, imports and timers are syntax. A wrong business rule, a bad product call or a subtle security flaw often isn’t.</p>
+<p><strong>The result can be watched.</strong> A desktop UI yields screenshots and videos. A data pipeline, a library API or a billing change needs subtler proof.</p>
+<p><strong>The token bill is affordable.</strong> Spending most of the budget on verification across thousands of PRs is a budget many teams don’t have.</p>
+
+<h3>Where it breaks</h3>
+<p><strong>Rule sprawl.</strong> With 167 rules, agents can satisfy the letter: an inline disable, or an equivalent pattern the rule doesn’t match. The talk doesn’t say how they stop that. A wrong rule also spreads as surely as a weed, so rules need owners.</p>
+<p><strong>Knowledge with nowhere to live.</strong> Banning comments removes the place for a one-off “why”, such as “this works around an upstream bug in version X”. A lint message can carry a rule, not a history. Commit messages or tests might hold it; the talk doesn’t say.</p>
+<p><strong>Automerge on a thin loop.</strong> With weak checks, fuzz-and-automerge multiplies the problem. Tan says so herself, which is why it belongs at the end.</p>
+<p class="note">Interests, noted neutrally: the talk points to the speaker’s own plugin (pstack, at github.com/cursor/plugins) and to Cursor’s cloud agents and projects. That doesn’t make it wrong.</p>
+
+<h3>What would change the verdict</h3>
+<p>Bugs found after merge, traced to their PR, per PR before and after the checks (not just reverts). For each lint rule, how often its correction was needed before and after. What happened to the automerged fuzz fixes: how many were later reverted or patched. And a direct test of the core mechanism: seed one workaround into a clean repo and count how often agents copy it, with and without a check.</p>
+
+<h3>Verdict</h3>
+<p class="verdict">Adopt the order of work wherever agents write most of the code: turn the second identical correction into a check or an API change, pull copied workarounds, and give agents a way to prove behaviour before automating anything. Treat the 11,000-PR, 0.5%-revert result and the comment ban as one team’s experience, not proof. <em>Confidence: high on the mechanism, which fits how agents use context; low on the outcome numbers, which are self-reported and confounded.</em></p>
+
+<h3>Self-critique</h3>
+<p>This page was made by an agent following a skill, and a skill is prose: the narrow, costly layer Tan puts near the tip. The skill’s rule “every quote must match the source” is exactly the kind of line she would turn into a check. For this page it was one: a script compared each quote with the caption transcript before publishing. The skill should ship that script. The page is also long for a 17-minute talk; the first screen and the verdict are meant to be enough on their own.</p>
+</div>
+</section>
+
+<div class="wrap">
+<h2 id="check">Check your understanding</h2>
+<details><summary>1. An agent fixes a flicker with <code>setTimeout(…, 0)</code> and leaves a careful comment saying why it’s safe here. Why does Tan see the comment as making things worse?</summary><div class="ans"><p>It looks like the comment warns future agents. In fact it makes the workaround look deliberate and approved, so the next agent copies the pattern, comment included. Nothing enforces the caution. That is how one timer became 183.</p></div></details>
+<details><summary>2. You’ve told an agent twice not to call the database from UI components. What’s the pyramid-first fix, in order?</summary><div class="ans"><p>Make the boundary structural (UI and data access in separate folders), add a lint rule that bans the import and whose message names the right layer, fix the existing calls so there are no copies left to learn from, then delete the prose rule.</p></div></details>
+<details><summary>3. “PRs went up 13 times and the revert rate held at 0.5%, so quality held.” What’s missing?</summary><div class="ans"><p>Reverts only count changes that were undone; bugs fixed in a later PR don’t show. PR size, team size and models all changed. You’d want escaped bugs per change, or user-facing measures with numbers.</p></div></details>
+<details><summary>4. Why does release fuzzing with automerge come last, not first?</summary><div class="ans"><p>Automating a loop that produces slop produces more slop and burns tokens on repairs. The automerged fixes are only trustworthy because each one lands in a codebase that constrains it and checks it.</p></div></details>
+<details><summary>5. Which of these should stay in prose: (a) don’t import main-process code in the renderer, (b) error messages should sound calm and say what to do next, (c) no zero-delay timers?</summary><div class="ans"><p>(b). Tone needs judgement, which is what the prose layer is for. (a) and (c) can be detected mechanically, so they belong in lint.</p></div></details>
+<details><summary>6. The comment count fell from 65,824 to 1,227. Does that show comments were hurting quality?</summary><div class="ans"><p>No. It shows the cut happened. Lint rules were added over the same months, and the talk gives no quality measure for the cut alone.</p></div></details>
+
+<h2 id="take">Take it back to your agent</h2>
+<p>Describe a correction you keep making. The form turns it into a prompt that applies the talk’s order of work.</p>
+<form class="rt" id="rt">
+  <div><label for="what">What do you keep correcting?</label><textarea id="what" placeholder="e.g. it syncs state with useEffect instead of deriving it"></textarea></div>
+  <div><label for="times">How many times so far?</label><select id="times"><option value="1">Once</option><option value="2" selected>Twice</option><option value="3">Three or more</option></select></div>
+  <div><label for="layer">Which layer can catch it?</label><select id="layer">
+    <option value="api">Change the API or structure so it can’t be written</option>
+    <option value="lint" selected>A lint rule, type or test that fails with a fix-it message</option>
+    <option value="run">A runtime check the agent runs on the app</option>
+    <option value="prose">It needs judgement: keep it in prose</option></select></div>
+  <div><label for="tool">Tooling (optional)</label><input type="text" id="tool" placeholder="e.g. ESLint, ruff, a script in CI"></div>
+  <fieldset class="fs"><legend>Also</legend>
+    <label><input type="checkbox" id="c1" checked>Find and fix the existing copies</label>
+    <label><input type="checkbox" id="c2" checked>Seed a violation to prove the check fires</label>
+    <label><input type="checkbox" id="c3" checked>Delete the prose rule once the check exists</label>
+    <label><input type="checkbox" id="c4">Forbid disabling the rule inline</label>
+  </fieldset>
+</form>
+<div class="copyrow"><button type="button" class="copy" data-copy="out">Copy</button></div>
+<pre id="out" aria-live="polite"></pre>
+</div>
+</main>
+
+<footer><div class="wrap">
+<p>Source: Lauren Tan, “All Code Is Slop (Except Mine)”, AI Engineer, <a href="https://ai.engineer/talks/O_zcc6Xl12g-all-code-is-slop-except-mine">ai.engineer/talks/O_zcc6Xl12g-all-code-is-slop-except-mine</a> · <a href="https://www.youtube.com/watch?v=O_zcc6Xl12g">YouTube</a>.</p>
+<p>How the text was obtained: the talk page’s auto-caption transcript, the slide text it lists, and its edited write-up. Quotes come from the captions with filler words cut (…) and caption errors fixed in [brackets]. Each quote was checked by script against the transcript. Numbers come from the slides or from what Tan says; Sridharan’s figure is as shown on Tan’s slide, not checked against the original post.</p>
+<p>Made 6 December 2026 with the explain-apply-critique skill.</p>
+</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+function group(sel,attr,fn){const bs=$$(sel);bs.forEach(b=>b.addEventListener('click',()=>{bs.forEach(x=>x.setAttribute('aria-pressed',x===b));fn(b.dataset[attr])}))}
+group('[data-loop]','loop',v=>{$('#loop-prose').hidden=v!=='prose';$('#loop-code').hidden=v!=='code'});
+group('[data-bed]','bed',v=>{const f=v==='fence';$('#runners').setAttribute('opacity',f?0:1);$('#fence').setAttribute('opacity',f?1:0);$('#bed-weed').hidden=f;$('#bed-fence').hidden=!f});
+
+const tiers=[
+ ['Codebase','Design the mistake out. <code>useEffect</code> is allowed only inside Dune’s own APIs, so product code can’t misuse it. Renderer and main-process code sit in folders named <code>electron-renderer/</code> and <code>electron-main/</code>, so the name tells the agent where it is.'],
+ ['Static analysis','Catch what the code still allows. A dependency-graph analyzer and lint rules ban imports between the two folders, “not even types”. Lint messages tell the agent to fix the root cause. 7 rules in July, 167 by November.'],
+ ['Verification','Check behaviour. Runtime: a feature map plus a CLI that drives the real app and saves screenshots. Formal: TLA+ models of notifications across devices, Lean proofs about the virtualization library. Property-based UI tests with Bombadil.'],
+ ['Prose','Rules, skills, AGENTS.md: kept for decisions that need judgement. Tan’s advice is to reach for it only after asking whether the correction could be a check.'],
+ ['Human review','The most expensive layer. For most product code it now means looking at the proof, not reading every line. Tan still says to read the code sometimes, because what you keep is what agents copy.']];
+const ti=$('#tierinfo');
+function showTier(i){ti.innerHTML='<strong>'+tiers[i][0]+'.</strong> '+tiers[i][1]}
+group('[data-t]','t',i=>showTier(+i));showTier(0);
+
+const apps=[
+ {t:'Same correction, third time',s:'“I’ve told the agent the same thing three times.”',d:'Turn it into a check whose failure says what to do instead, then clean up the existing copies so agents stop learning the old way.',
+  p:'I have corrected you about this several times: <describe the mistake>.\nDo not add a line to CLAUDE.md or any rules file. Instead:\n1. Decide whether the mistake can be made impossible (an API or folder-structure change) or caught by a lint rule, type or test. Say which and why.\n2. Write that check. Its error message must name the root cause and the right fix, in one or two sentences an agent can act on.\n3. Add one deliberate violation, run the check, and show it failing. Then remove the violation.\n4. Find every existing occurrence in the repo and fix it, or list the ones you could not fix safely.\n5. Run the full check suite and report the result.',
+  w:'The next time an agent makes this mistake, the check fails and the agent fixes it without you.'},
+ {t:'Rules file full of don’ts',s:'“My CLAUDE.md, or a SKILL.md, has become a list of don’ts.”',d:'Sort every rule into: can be made impossible, can be checked, or needs judgement. Only the last kind stays as prose.',
+  p:'Read <path to CLAUDE.md, AGENTS.md or SKILL.md>. For each rule, put it in one of three groups:\n- "design out": an API, type or folder change could make the mistake impossible to write\n- "check": a lint rule, test or script could detect it\n- "judgement": it depends on intent or taste; keep it as prose\nShow a table: rule, group, the proposed check or change, and effort (small/medium/large).\nThen implement the two smallest "check" items. For each, seed a violation and show the check failing. Only after a check exists, delete its rule from the file. Do not delete anything else.',
+  w:'The file is shorter, and every line removed has a check that fails on a seeded violation.'},
+ {t:'A workaround is spreading',s:'“A quick fix landed and I can see it being copied.”',d:'Count the copies, decide the right pattern, ban the workaround, then pull every copy so the repo stops teaching it.',
+  p:'Search the repo for this pattern: <pattern, e.g. setTimeout(..., 0)>.\n1. List every occurrence with file and line, and group them by why they were added.\n2. Propose the correct pattern for each group, and the root cause each workaround was hiding.\n3. Add a lint rule that bans the workaround. Its message should name the root cause and the correct pattern.\n4. Replace the occurrences group by group, running the relevant tests after each group.\n5. Remove any comments that justified the workaround.\nStop and ask me before changing anything whose behaviour you cannot verify.',
+  w:'A search for the pattern returns nothing, and CI fails when someone adds it back.'},
+ {t:'Too many diffs to read',s:'“I can’t keep up with reading agent diffs.”',d:'Give the agent a feature map and a driver for the running app, and ask for proof with every change.',
+  p:'Create docs/feature-map.md for this app. For each feature a user can reach, list: the name a user would use, how to reach it (the clicks or the command), and what proves it works (what should be visible or returned).\nThen write a small CLI driver that can start the app, navigate by accessible name, take a snapshot and save a screenshot, and add a test for the driver.\nFrom now on, for every user-facing change: run the driver on the affected features and attach the screenshots or a recording, naming each feature by its feature-map name.',
+  w:'You can judge most PRs from their proof, and open the diff only when the proof looks wrong.'},
+ {t:'Checkable skills',s:'“My agent skills are prose. Can any of them be checked?”',d:'Find the rules in each SKILL.md that a script could enforce, and ship the script with the skill.',
+  p:'In this skills repo, go through each SKILL.md and its references. List the rules a script could check, for example: frontmatter fields present and valid, every linked file exists, an output file has the required sections, every quoted passage appears verbatim in the source.\nFor each skill, write a validate script with a clear failure message, and a CI job that runs all of them. Seed one violation per script and show it failing.\nLeave rules that need judgement as prose, and list them separately so I can review them.',
+  w:'A broken skill, or an output that breaks a skill’s own rules, fails CI before anyone relies on it.'}];
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('#tabs').innerHTML=apps.map((a,i)=>`<button type="button" role="tab" id="tab${i}" aria-controls="pan${i}" aria-selected="${i===0}" tabindex="${i===0?0:-1}">${esc(a.t)}</button>`).join('');
+$('#panels').innerHTML=apps.map((a,i)=>`<div class="panel" role="tabpanel" id="pan${i}" aria-labelledby="tab${i}" ${i?'hidden':''}><h3>${esc(a.s)}</h3><p><strong>Do this:</strong> ${esc(a.d)}</p><div class="copyrow"><button type="button" class="copy" data-copy="pp${i}">Copy</button></div><pre id="pp${i}">${esc(a.p)}</pre><p><strong>It worked if:</strong> ${esc(a.w)}</p></div>`).join('');
+const tabs=$$('[role=tab]');
+function sel(i){tabs.forEach((t,j)=>{t.setAttribute('aria-selected',j===i);t.tabIndex=j===i?0:-1;$('#pan'+j).hidden=j!==i})}
+tabs.forEach((t,i)=>{t.addEventListener('click',()=>sel(i));t.addEventListener('keydown',e=>{const k={ArrowRight:1,ArrowLeft:-1}[e.key];if(k){const n=(i+k+tabs.length)%tabs.length;sel(n);tabs[n].focus();e.preventDefault()}})});
+
+const series={team:{cap:'Grok Bot team, pull requests merged per month, June to October. From Tan’s slide (total 23,370).',d:[['Jun',809],['Jul',1784],['Aug',4203],['Sep',5648],['Oct',10926]]},
+ tan:{cap:'Lauren Tan alone, pull requests shipped to production per month, March to October. From Tan’s slide (total 10,732).',d:[['Mar',68],['Apr',254],['May',352],['Jun',685],['Jul',1113],['Aug',2401],['Sep',2732],['Oct',3127]]}};
+const fmt=n=>n.toLocaleString('en-US');
+function bars(k){const s=series[k],mx=11000,last=s.d.length-1;
+ $('#bars').innerHTML=s.d.map(([m,v],i)=>`<div class="br" tabindex="0" aria-label="${m}: ${fmt(v)} PRs"><span>${m}</span><span class="t"><span class="f" style="display:block;width:${(v/mx*100).toFixed(2)}%"></span></span><span class="v">${i===0||i===last?fmt(v):''}</span></div>`).join('');
+ $('#barcap').textContent=s.cap+' Hover or focus a bar for its value. Same scale for both views.';
+ $('#bartable').innerHTML='<table><thead><tr><th>Month</th><th style="text-align:right">PRs</th></tr></thead><tbody>'+s.d.map(([m,v])=>`<tr><td>${m}</td><td style="text-align:right;font-variant-numeric:tabular-nums">${fmt(v)}</td></tr>`).join('')+'</tbody></table>';
+ $$('.br').forEach(r=>{const show=()=>{if(r.querySelector('.tip'))return;const t=document.createElement('span');t.className='tip';t.textContent=r.getAttribute('aria-label');r.appendChild(t)},hide=()=>r.querySelector('.tip')?.remove();
+  r.addEventListener('mouseenter',show);r.addEventListener('mouseleave',hide);r.addEventListener('focus',show);r.addEventListener('blur',hide)})}
+group('[data-s]','s',bars);bars('team');
+
+const how={api:'Make it impossible to write: change the API, types or folder structure so the wrong version cannot be expressed. Keep any escape hatch inside one small, owned module.',
+ lint:'Write a lint rule, type constraint or test that catches it. Its failure message must name the root cause and the correct fix in one or two sentences an agent can act on.',
+ run:'Add a runtime check: drive the running app to the affected feature, and save a screenshot, recording or assertion that shows the correct behaviour.',
+ prose:'This needs judgement, so keep it as prose, but write it as one specific sentence with an example of right and wrong. Do not turn it into a check.'};
+function build(){const w=$('#what').value.trim()||'<describe the mistake>',t=$('#times').value,l=$('#layer').value,tool=$('#tool').value.trim();
+ const L=[`I keep correcting you about this: ${w}.`];
+ if(t==='1'){L.push('This has happened once. Fix this instance only, and do not add a rule or a check yet. Tell me in one line what check you would add if it happens again.');}
+ else{L.push(`It has happened ${t==='2'?'twice':'three or more times'}, so do not add another line to CLAUDE.md or any rules file. Fix it at the source instead.`);
+  L.push('',`1. ${how[l]}${tool&&l!=='prose'?' Use '+tool+'.':''}`);let n=2;
+  if(l!=='prose'){if($('#c2').checked)L.push(`${n++}. Add one deliberate violation, run the check, and show me it failing. Then remove the violation.`);
+   if($('#c4').checked)L.push(`${n++}. Make inline disables of this rule fail too, so the check cannot be switched off quietly.`)}
+  if($('#c1').checked)L.push(`${n++}. Find every existing occurrence in the repo and fix it, so there are no copies left for the next agent to learn from. List any you could not fix safely.`);
+  if($('#c3').checked&&l!=='prose')L.push(`${n++}. Once the check exists and passes, delete any rule, comment or note that only repeated this instruction.`);
+  L.push(`${n++}. Run the full check and test suite and report the result.`);}
+ $('#out').textContent=L.join('\n')}
+$('#rt').addEventListener('input',build);$('#rt').addEventListener('submit',e=>e.preventDefault());build();
+
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;const txt=$('#'+b.dataset.copy).textContent;
+ try{await navigator.clipboard.writeText(txt);b.textContent='Copied'}catch(_){const r=document.createRange();r.selectNodeContents($('#'+b.dataset.copy));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected, press Ctrl+C'}
+ setTimeout(()=>b.textContent='Copy',1800)});
+}
+</script>
+</body>
+</html>
