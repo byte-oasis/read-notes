@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vault deployment flow, explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an engineer's field note: plain, exact, a little dry.
+   IDEA: an architect's monograph of a deployment: one exact drawing per idea, generous margins.
+   PICTURE: the same release drawn twice: one password copied everywhere vs. a login minted per host.
+   COLOUR and TYPE: white, black, concrete planes; safety yellow marks only what is new; Hanken Grotesk throughout.
+   LAYOUT: one 70ch column with figures that break wider; core idea repeats at the end of every section. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#151515,#ecebe7);--mute:light-dark(#55554f,#a9a8a1);
+--plane:light-dark(#ecece8,#262624);--plane2:light-dark(#d8d8d4,#33332f);--line:light-dark(#c9c9c3,#3c3c38);
+--hi:#ffe600;--hiink:#151515;--warn:light-dark(#8a1c1c,#ff9b8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:860px;margin:0 auto;padding:0 max(5vw,16px) 64px}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;font-weight:500;text-wrap:balance;margin:0 0 12px}
+h2{font-size:28px;line-height:1.15;font-weight:500;margin:0 0 16px;text-wrap:balance}
+h3{font-size:19px;font-weight:700;margin:0 0 6px}
+p{margin:0 0 14px}section{padding:44px 0 8px;border-top:1px solid var(--line)}
+code{font:15px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--plane);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.mute{color:var(--mute)}.small{font-size:14px}
+.call{margin:22px 0 8px;padding:14px 16px;background:var(--plane);border-left:6px solid var(--hi)}
+.call b{display:block;font-size:13px;color:var(--mute);font-weight:500;margin-bottom:2px}
+button{font:inherit;font-size:16px;min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:4px;cursor:pointer}
+button:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.scroll{overflow-x:auto}html{scroll-padding-top:16px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header{padding:48px 0 20px}.meta{font-size:15px;color:var(--mute);margin:0 0 6px}
+.tldr{background:var(--ink);color:var(--bg);padding:clamp(20px,4vw,32px);margin:8px 0 18px}
+.tldr small{display:block;font-size:13px;opacity:.75;margin-bottom:6px}
+.tldr p{font-size:clamp(22px,4vw,30px);line-height:1.2;margin:0;font-weight:500;text-wrap:balance}
+.tldr mark{background:var(--hi);color:var(--hiink);padding:0 4px}
+nav.toc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;padding:0 0 18px}
+nav.toc a{color:var(--ink)}
+</style>
+<header>
+  <p class="meta">Explainer · 7 December 2026 · Source: internal deployment-flow plan (not linked; names, URLs and IDs replaced with placeholders)</p>
+  <h1>How a Spring Boot app gets its database password from Vault at deploy time</h1>
+  <p class="mute">A plan for engineers moving one app's database credentials from YAML into HashiCorp Vault, using Jenkins, AAP (Ansible Automation Platform) and Spring Cloud Vault. Includes the gaps found when the plan was reviewed.</p>
+</header>
+<div class="tldr" role="note"><small>Core idea</small><p>Deploy time hands each host a <mark>fresh Vault login</mark>; the app trades it for the database password at startup.</p></div>
+<nav class="toc" aria-label="Sections">
+  <a href="#shift">The big shift</a><a href="#picture">Picture it</a><a href="#remember">Three things to remember</a><a href="#loop">Old vs new</a><a href="#words">Words you need</a><a href="#watch">Watch out</a><a href="#check">Check yourself</a><a href="#mine">My explanation</a><a href="#gaps">Open gaps</a>
+</nav>
+
+<style>
+.shift{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px;background:var(--line);border:2px solid var(--line)}
+.shift div{background:var(--bg);padding:14px 16px}.shift b{display:block;font-size:13px;color:var(--mute);font-weight:500}
+.shift .new{background:var(--plane)}
+@media(max-width:600px){.shift{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="shift">
+  <h2>The big shift</h2>
+  <div class="shift">
+    <div><b>Old</b>The database password lives in the app's YAML, set once and copied to every host, repo and CI variable.</div>
+    <div class="new"><b>New</b>Each deployment mints a Secret ID per host; Spring trades it for a Vault token, then for the current password.</div>
+    <div><b>Why</b>No file or person holds a lasting password, so a leaked one stops working at Vault's next rotation.</div>
+    <div><b>Sign you're still in the old way</b>Someone on the team can tell you the app's database password, or it shows up in git history.</div>
+  </div>
+  <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login, so no file in the build or repo holds the password anymore.</div>
+</section>
+
+<style>
+.scenes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin:0 0 20px}
+.scene{background:var(--plane);padding:10px 10px 4px}.scene svg{width:100%;height:auto;display:block}
+.scene figcaption{font-size:14px;color:var(--mute);padding:6px 4px}
+.scene text{font:12.5px "Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+table.map{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}
+table.map th,table.map td{text-align:start;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+table.map th{font-size:13px;color:var(--mute);font-weight:500}
+.moment{border:2px solid var(--ink);padding:12px 16px;margin:14px 0;font-weight:500}
+@media(max-width:600px){.scenes{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="picture">
+  <h2>Picture it</h2>
+  <div class="scenes">
+    <figure class="scene" style="margin:0">
+      <svg viewBox="0 0 320 230" role="img" aria-label="Old way: one YAML file with the password is copied into git and onto three servers">
+        <path d="M24 24h92l18 18v92H24z" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
+        <path d="M116 24v18h18" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
+        <text x="34" y="50">application.yml</text>
+        <rect x="34" y="62" width="70" height="5" fill="var(--plane2)"/><rect x="34" y="74" width="56" height="5" fill="var(--plane2)"/>
+        <rect x="32" y="88" width="94" height="20" fill="var(--warn)" opacity=".18"/>
+        <text x="36" y="102">password: s3cret</text>
+        <rect x="34" y="116" width="62" height="5" fill="var(--plane2)"/>
+        <g fill="none" stroke="var(--mute)" stroke-width="1.2" stroke-dasharray="4 3">
+          <path d="M134 70C170 60 190 44 214 40"/><path d="M134 92C176 96 196 110 214 112"/><path d="M134 112C170 150 190 170 214 182"/>
+        </g>
+        <g stroke="var(--ink)" stroke-width="1.5" fill="var(--bg)">
+          <circle cx="232" cy="40" r="5"/><circle cx="262" cy="22" r="5"/><circle cx="262" cy="58" r="5"/>
+          <path d="M237 38l20-12M237 42l20 12" fill="none"/>
+        </g>
+        <text x="274" y="44">git</text>
+        <g stroke="var(--ink)" stroke-width="1.5" fill="var(--bg)">
+          <rect x="218" y="96" width="70" height="14"/><rect x="218" y="112" width="70" height="14"/>
+          <rect x="218" y="166" width="70" height="14"/><rect x="218" y="182" width="70" height="14"/>
+        </g>
+        <g fill="var(--warn)"><circle cx="279" cy="103" r="2.5"/><circle cx="279" cy="119" r="2.5"/><circle cx="279" cy="173" r="2.5"/><circle cx="279" cy="189" r="2.5"/></g>
+        <text x="218" y="144" class="mute">hosts A, B</text><text x="218" y="214">host C, CI…</text>
+      </svg>
+      <figcaption>Old: one password, copied everywhere, unchanged for years.</figcaption>
+    </figure>
+    <figure class="scene" style="margin:0">
+      <svg viewBox="0 0 320 230" role="img" aria-label="New way: the AAP gateway mints a different login for each host from Vault, and Vault rotates the database password">
+        <rect x="118" y="16" width="86" height="72" rx="6" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
+        <circle cx="161" cy="50" r="17" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
+        <path d="M161 37v8M174 50h-8M161 63v-8M148 50h8" stroke="var(--ink)" stroke-width="1.5"/>
+        <text x="144" y="82">Vault</text>
+        <path d="M214 30a40 40 0 0 1 0 44" fill="none" stroke="var(--mute)" stroke-width="1.5"/>
+        <path d="M214 74l-6-2 3 7z" fill="var(--mute)"/>
+        <text x="226" y="56">rotates the</text><text x="226" y="70">DB password</text>
+        <rect x="16" y="30" width="72" height="44" rx="4" fill="var(--plane2)" stroke="var(--ink)" stroke-width="1.5"/>
+        <text x="24" y="50">AAP</text><text x="24" y="64">gateway</text>
+        <path d="M88 52h28" stroke="var(--ink)" stroke-width="1.5"/>
+        <g stroke="var(--ink)" stroke-width="1.5" fill="var(--bg)">
+          <rect x="16" y="160" width="76" height="30"/><rect x="122" y="160" width="76" height="30"/><rect x="228" y="160" width="76" height="30"/>
+        </g>
+        <text x="24" y="206">host A</text><text x="130" y="206">host B</text><text x="236" y="206">host C</text>
+        <g fill="none" stroke="var(--mute)" stroke-width="1.2" stroke-dasharray="4 3">
+          <path d="M52 74V150"/><path d="M60 74C100 110 150 120 160 150"/><path d="M70 74C150 100 250 120 266 150"/>
+        </g>
+        <g stroke="var(--hiink)" stroke-width="1"><rect x="34" y="165" width="40" height="20" fill="var(--hi)"/><rect x="140" y="165" width="40" height="20" fill="var(--hi)"/><rect x="246" y="165" width="40" height="20" fill="var(--hi)"/></g>
+        <g style="fill:#151515"><text x="41" y="179" style="fill:#151515">ID a</text><text x="147" y="179" style="fill:#151515">ID b</text><text x="253" y="179" style="fill:#151515">ID c</text></g>
+      </svg>
+      <figcaption>New: each host gets its own Secret ID; nobody keeps the password.</figcaption>
+    </figure>
+  </div>
+  <p>Release day for DEV1. In the old setup, the database password sat in the app's YAML. It was in git history, on every server and in a CI variable, and it hadn't changed in years, because changing it meant editing every host and restarting.</p>
+  <p>In the new flow, Jenkins builds a JAR with no secrets in it. The AAP job holds an <b>issuer token</b> that can do one thing: ask Vault for a Secret ID. It asks once per host, and Ansible drops each answer into a locked file on that host. <code>start.sh</code> hands it to Java. Spring Cloud Vault logs in with the Role ID and Secret ID, gets a token, and reads the current password.</p>
+  <p class="moment">The moment worth remembering: the issuer token can mint logins, but it cannot read a single database row.</p>
+  <p>Then Vault changes the password on its own schedule, and the app has to notice.</p>
+  <div class="scroll"><table class="map">
+    <thead><tr><th>In the story</th><th>In the plan</th></tr></thead>
+    <tbody>
+      <tr><td>Password in the YAML</td><td><code>spring.datasource.password</code> in <code>application.yml</code>, now removed</td></tr>
+      <tr><td>A JAR with no secrets</td><td>Jenkins/DevX build; only non-secret Vault settings in <code>ci-config.yaml</code></td></tr>
+      <tr><td>Issuer token</td><td>AAP custom credential, injected as an environment variable on the deployment gateway; policy allows only <code>update</code> on <code>auth/approle/role/&lt;role&gt;/secret-id</code></td></tr>
+      <tr><td>A locked file on each host</td><td><code>&lt;app-dir&gt;/vault/secret-id</code>, mode 0600, outside the artifact and backups</td></tr>
+      <tr><td>Hands it to Java</td><td><code>start.sh</code> exports the Secret ID; Spring resolves <code>${…SECRET_ID}</code></td></tr>
+      <tr><td>Logs in, gets a token</td><td>Spring Cloud Vault AppRole authentication</td></tr>
+      <tr><td>Reads the current password</td><td>Database secrets engine static role, <code>static-creds/&lt;role&gt;</code></td></tr>
+      <tr><td>Changes the password on its own</td><td>Static role rotation, run by Vault's own database connection user</td></tr>
+    </tbody>
+  </table></div>
+  <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login: the issuer token mints it, the host spends it, Vault keeps the password.</div>
+</section>
+
+<style>
+.card{border:1.5px solid var(--line);padding:18px 18px 8px;margin:0 0 16px}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;margin-bottom:8px;border:1px solid var(--ink)}
+.tag.rev{background:var(--ink);color:var(--bg)}
+.chain{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.chain div{background:var(--plane);padding:10px;font-size:14px;line-height:1.4;position:relative}
+.chain b{display:block;font-size:15px}.chain i{display:block;font-style:normal;color:var(--mute);font-size:13px;margin-bottom:4px}
+.chain div:not(:last-child)::after{content:"→";position:absolute;right:-10px;top:40%;font-weight:700}
+@media(max-width:600px){.chain{grid-template-columns:minmax(0,1fr)}.chain div:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-14px}}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px;padding:0;list-style:none}
+.steps li{font-size:14px;padding:6px 10px;background:var(--plane);color:var(--mute);transition:background .25s}
+.steps li.on{background:var(--hi);color:var(--hiink);font-weight:700}
+.stepcap{min-height:52px;font-size:16px;margin:4px 0 10px}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+</style>
+<section id="remember">
+  <h2>Three things to remember</h2>
+
+  <div class="card">
+    <span class="tag">The plan says</span>
+    <h3>1. Four credentials, one job each.</h3>
+    <p>The issuer token mints logins, the Secret ID logs in once, the app's Vault token reads, and the database credentials query. Each stays where its job is: the issuer token never reaches an application host.</p>
+    <div class="chain" aria-label="Where each credential lives">
+      <div><i>Deployment gateway</i><b>Issuer token</b>Mints one Secret ID per host</div>
+      <div><i>File on the host</i><b>Secret ID</b>Used with the Role ID to log in</div>
+      <div><i>Inside the JVM</i><b>App Vault token</b>Reads the static role's credentials</div>
+      <div><i>Hikari pool</i><b>DB username + password</b>Opens connections to PostgreSQL</div>
+    </div>
+    <p class="small mute">Step through the whole release, one stage at a time:</p>
+    <ol class="steps" id="steps"></ol>
+    <p class="stepcap" id="stepcap" aria-live="polite"></p>
+    <div class="ctrl"><button id="back" type="button">Back</button><button id="next" type="button">Next</button><span class="small mute" id="stepn"></span></div>
+  </div>
+
+  <div class="card">
+    <span class="tag rev">Review finding</span>
+    <h3>2. The Secret ID only matters at login, so its lifetime decides whether restarts work.</h3>
+    <p>The plan reuses the same <code>secret-id</code> file whenever the app is started outside a deployment, and Spring logs in again with it once its token can no longer be renewed. With a 5-minute, single-use Secret ID, both fail. And the app runs under <code>nohup</code>, so after a crash or reboot nothing starts it at all.</p>
+    <p>Pick one: a periodic token plus a redeploy for every restart; an approved long-lived Secret ID bound to the host's IP, with old ones destroyed at each deploy; or a local Vault Proxy that keeps the login so the app never needs one.</p>
+  </div>
+
+  <div class="card">
+    <span class="tag rev">Review finding</span>
+    <h3>3. Rotation happens without the app, so the app must catch up.</h3>
+    <p>Vault changes the password with its own database account, whether or not the app is running. Spring Cloud Vault can re-read the new value, but the Hikari pool keeps the old one, so new connections start failing after the first rotation.</p>
+    <p>Add a listener that pushes new credentials into Hikari, one retry on an authentication failure, and a short <code>max-lifetime</code>.</p>
+  </div>
+  <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login, and that login has to stay usable for as long as the app might restart or re-read.</div>
+</section>
+
+<style>
+.flow{margin:0 0 18px}.flow h3{font-size:15px;color:var(--mute);font-weight:500}
+.flow ol{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:6px 0}
+.flow li{font-size:14px;padding:7px 10px;border:1.5px solid var(--line)}
+.flow li.chg{background:var(--hi);color:var(--hiink);border-color:var(--hi);font-weight:700}
+.flow li.bad{border-color:var(--warn);color:var(--warn)}
+.flow li+li::before{content:"→ ";color:var(--mute);font-weight:400}
+</style>
+<section id="loop">
+  <h2>Old vs new: the same release, done both ways</h2>
+  <div class="flow"><h3>Old</h3><ol>
+    <li>Write password into YAML</li><li>Build JAR</li><li>Deploy to hosts</li><li>Start with nohup</li><li>Connect</li><li class="bad">Rotate = edit every host, restart</li>
+  </ol></div>
+  <div class="flow"><h3>New (highlighted steps are new)</h3><ol>
+    <li>Build JAR, no secrets</li><li class="chg">AAP mints a Secret ID per host</li><li class="chg">Ansible places the protected file</li><li>Start (start.sh)</li><li class="chg">Log in, get a token</li><li class="chg">Read the current password</li><li>Connect</li><li class="chg">Vault rotates; app re-reads and refreshes the pool</li>
+  </ol></div>
+  <p class="small mute">The last step is only safe once the pool-refresh fix from point 3 is in place.</p>
+  <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login: every yellow step exists only because the password is no longer written down.</div>
+</section>
+
+<style>
+dl.words{margin:0}dl.words dt{font-weight:700;margin-top:12px}dl.words dd{margin:2px 0 0}
+.box{background:var(--plane);padding:16px 18px;border-left:6px solid var(--warn);border-radius:0}
+details{border:1.5px solid var(--line);padding:12px 16px;margin:16px 0}summary{cursor:pointer;font-weight:700;min-height:28px}
+details ul{margin:10px 0 0;padding-left:20px}
+</style>
+<section id="words">
+  <h2>Words you need</h2>
+  <dl class="words">
+    <dt>Role ID and Secret ID</dt><dd>The two halves of an AppRole login. The Role ID is like a username and isn't secret; the Secret ID is like a password and can expire or be limited to a number of uses.</dd>
+    <dt>Issuer token</dt><dd>A Vault token whose only permission is creating Secret IDs for one role. It lives in AAP and never on an application host.</dd>
+    <dt>Static role</dt><dd>Vault takes over an existing database account and rotates its password on a schedule; the app reads the current one from <code>static-creds/&lt;role&gt;</code>.</dd>
+    <dt>Periodic token</dt><dd>A Vault token with no maximum lifetime as long as it is renewed in time, so the app never has to log in again with an expired Secret ID.</dd>
+  </dl>
+  <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login: a Secret ID, spent once to get a token.</div>
+</section>
+
+<section id="watch">
+  <h2>Watch out</h2>
+  <div class="box">
+    <p>The plan passed seven local tests, but no Vault request or real deployment has run yet, so the live integration is unproven.</p>
+    <p style="margin:0">Its startup checks only confirm that the process stays up and the port opens, not that Vault login and the database work.</p>
+  </div>
+  <details>
+    <summary>Left out on purpose</summary>
+    <ul>
+      <li>The temporary settings JSON and release-directory cleanup: housekeeping that doesn't change how credentials flow.</li>
+      <li><code>pipefail</code> and output formatting in the install script: implementation detail.</li>
+      <li>AAP survey or prompt-on-launch setup: one-time configuration in the AAP UI.</li>
+      <li>The path when Vault is disabled: it keeps today's behaviour.</li>
+      <li>UAT rollout: not configured yet.</li>
+      <li>Smaller review items (the environment variable readable through <code>/proc</code>, file ownership, issuer-token renewal, old Secret IDs left valid): they harden the flow but don't change its shape.</li>
+    </ul>
+  </details>
+  <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login, and until a real deployment proves it, that is still a plan.</div>
+</section>
+
+<style>
+.q{border:1.5px solid var(--line);padding:16px 18px;margin:0 0 14px}
+.q label{display:block;font-weight:700;margin-bottom:8px}
+textarea{width:100%;min-height:96px;font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;padding:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px}
+.ans{display:none;background:var(--plane);padding:12px 14px;margin-top:10px}.ans.show{display:block}
+.err{color:var(--warn);font-size:14px;min-height:20px;margin:6px 0 0}
+.empty{border:1.5px dashed var(--line);padding:18px;color:var(--mute);min-height:80px}
+pre.fallback{white-space:pre-wrap;background:var(--plane);padding:12px;font-size:14px;display:none}
+</style>
+<section id="check">
+  <h2>Check yourself</h2>
+  <div id="qs"></div>
+  <div class="ctrl"><button id="copy" type="button">Copy my answers as a prompt</button><span class="small mute" id="copymsg" aria-live="polite"></span></div>
+  <pre class="fallback" id="fallback"></pre>
+  <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login; the app trades it for the database password at startup.</div>
+</section>
+
+<section id="mine">
+  <h2>My explanation</h2>
+  <div class="empty">Empty for now. Run /teach-back to explain the flow in your own words; it will be added here.</div>
+</section>
+<section id="gaps">
+  <h2>Open gaps</h2>
+  <div class="empty">Empty for now. /teach-back will list what your explanation missed.</div>
+</section>
+</main>
+
+<script>
+{
+const STEPS=[
+ ['Build','Jenkins and DevX build the JAR with no secrets and read the non-secret Vault settings from ci-config.yaml.'],
+ ['AAP job','DevX launches the DEV1 AAP job. AAP injects the issuer token from its own credential store, never through extra variables.'],
+ ['Gateway','The gateway playbook downloads the artifact and runs the core playbook, passing the token only through the process environment.'],
+ ['Mint per host','For each host, the gateway asks Vault for a new Secret ID. The app host never sees the issuer token.'],
+ ['Protected files','Ansible installs the secret-id file and the Vault properties on the host: directory 0700, files 0600.'],
+ ['start.sh','The script reads the file, exports the Secret ID with shell tracing off, and starts Java with nohup.'],
+ ['Login','Spring Cloud Vault logs in with the Role ID and Secret ID and gets the app’s Vault token.'],
+ ['Read creds','With that token it reads the static role and fills spring.datasource.username and password.'],
+ ['Connect','Hikari opens connections to PostgreSQL. Startup checks confirm the process and the port.']
+];
+const ol=document.getElementById('steps'),cap=document.getElementById('stepcap'),num=document.getElementById('stepn');
+ol.innerHTML=STEPS.map((s,i)=>'<li data-i="'+i+'">'+s[0]+'</li>').join('');
+let cur=0;
+const show=()=>{ol.querySelectorAll('li').forEach((li,i)=>li.classList.toggle('on',i===cur));cap.textContent=STEPS[cur][1];num.textContent=(cur+1)+' / '+STEPS.length;};
+document.getElementById('next').addEventListener('click',()=>{cur=(cur+1)%STEPS.length;show();});
+document.getElementById('back').addEventListener('click',()=>{cur=(cur-1+STEPS.length)%STEPS.length;show();});
+show();
+
+const QS=[
+ ['Shift','In the new flow, which credential can create a Secret ID, and which can read the database password? Why does keeping them apart matter?',
+  'Only the issuer token on the AAP gateway can create Secret IDs; only the app’s Vault token, obtained at login, can read the database credentials. A compromised app host gives an attacker that host’s login, not the power to mint more, and a leaked issuer token still cannot read any data.'],
+ ['Mechanism','Walk through what happens between start.sh running and the first database query.',
+  'start.sh reads the secret-id file and exports it; Java starts; Spring resolves the placeholder, logs in with the Role ID and Secret ID, gets a Vault token, reads static-creds for the role, fills the datasource username and password, builds the Hikari pool and connects.'],
+ ['Prediction','The Secret ID has a 5-minute TTL and a single use. The VM reboots the next day. What happens, and how could you fix it?',
+  'Nothing starts the app, because it runs under nohup with no supervisor. Even if someone runs start.sh, the login fails because the Secret ID has expired and was already used, so the app stays down until a redeploy mints a new one. Fixes: a systemd unit plus a redeploy for restarts, an approved long-lived Secret ID bound to the host, or a Vault Proxy that holds the login.']
+];
+const qs=document.getElementById('qs');
+qs.innerHTML=QS.map((q,i)=>'<div class="q"><label for="a'+i+'">'+(i+1)+'. '+q[1]+'</label><textarea id="a'+i+'" placeholder="Your answer"></textarea><p class="err" id="e'+i+'"></p><button type="button" data-r="'+i+'">Show model answer</button><div class="ans" id="m'+i+'"></div></div>').join('');
+QS.forEach((q,i)=>{document.getElementById('m'+i).textContent=q[2];});
+qs.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;const i=b.dataset.r,t=document.getElementById('a'+i),er=document.getElementById('e'+i);
+ if(!t.value.trim()){er.textContent='Write your answer first.';t.focus();return;}er.textContent='';document.getElementById('m'+i).classList.add('show');});
+qs.addEventListener('input',e=>{if(e.target.id&&e.target.id[0]==='a')document.getElementById('e'+e.target.id.slice(1)).textContent='';});
+
+document.getElementById('copy').addEventListener('click',async()=>{
+ const msg=document.getElementById('copymsg'),fb=document.getElementById('fallback');
+ const body='/teach-back\n\nNote: How a Spring Boot app gets its database password from Vault at deploy time\n\n'+
+  QS.map((q,i)=>'Q'+(i+1)+' ('+q[0]+'): '+q[1]+'\nMy answer: '+(document.getElementById('a'+i).value.trim()||'(no answer)')).join('\n\n');
+ try{await navigator.clipboard.writeText(body);msg.textContent='Copied. Paste it into Claude.';fb.style.display='none';}
+ catch(err){msg.textContent='Copy was blocked here. Select the text below and copy it.';fb.textContent=body;fb.style.display='block';}
+});
+}
+</script>
+</body>
+</html>
