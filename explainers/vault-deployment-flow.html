@@ -47,7 +47,7 @@ nav.toc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;padding:0 0 18px
 nav.toc a{color:var(--ink)}
 </style>
 <header>
-  <p class="meta">Explainer · 7 December 2026 · Source: internal deployment-flow plan (not linked; names, URLs and IDs replaced with placeholders)</p>
+  <p class="meta">Explainer · 7 December 2026, updated 8 December with the detailed design · Source: internal deployment-flow plan and design (not linked; names, URLs and IDs replaced with placeholders)</p>
   <h1>How a Spring Boot app gets its database password from Vault at deploy time</h1>
   <p class="mute">A plan for engineers moving one app's database credentials from YAML into HashiCorp Vault, using Jenkins, AAP (Ansible Automation Platform) and Spring Cloud Vault. Includes the gaps found when the plan was reviewed.</p>
 </header>
@@ -181,6 +181,8 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
 #rel .trail{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 4;opacity:.5}
 #pktr{fill:var(--hi);stroke:#151515;stroke-width:1.2}#pktt{font-size:13px;font-weight:700;fill:#151515!important}
 .dots{display:flex;gap:5px;justify-content:center;margin:0 0 10px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--plane2)}.dots i.on{background:var(--ink)}
+.dec{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:0 0 14px}.dec div{background:var(--plane);padding:12px;font-size:15px;line-height:1.45}.dec b{display:block;margin-bottom:4px}
+@media(max-width:600px){.dec{grid-template-columns:minmax(0,1fr)}}
 .steps{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px;padding:0;list-style:none}
 .steps li{font-size:14px;padding:6px 10px;background:var(--plane);color:var(--mute);transition:background .25s}
 .steps li.on{background:var(--hi);color:var(--hiink);font-weight:700}
@@ -204,9 +206,9 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
           <g id="bIssuer" class="badge"><path d="M28 189h92l7 7-7 7H28z" class="bd"/><circle cx="36" cy="196" r="3" class="bh"/><text x="44" y="200" class="bt">issuer token</text></g></g>
         <line x1="10" y1="250" x2="150" y2="250" class="stop"/><text x="60" y="268" class="ts">issuer token stops here</text>
         <rect x="20" y="282" width="258" height="168" rx="6" class="host"/><text x="30" y="302" class="ts">App host (VM)</text>
-        <g class="node" data-n="F"><path class="nd" d="M32 322h40l12 12v44H32z"/><path d="M72 322v12h12" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="58" y="396" text-anchor="middle" class="ts">secret-id</text>
+        <g class="node" data-n="F"><path class="nd" d="M32 322h40l12 12v44H32z"/><path d="M72 322v12h12" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="58" y="396" text-anchor="middle" class="ts">vault.env</text>
           <g id="bSecret" class="badge"><rect x="38" y="344" width="40" height="16" class="bd"/><text x="58" y="356" text-anchor="middle" class="bt">ID</text></g></g>
-        <g class="node" data-n="S"><rect class="nd" x="104" y="322" width="64" height="56" rx="4"/><text x="136" y="354" text-anchor="middle" class="tt sm">start.sh</text></g>
+        <g class="node" data-n="S"><rect class="nd" x="104" y="322" width="64" height="56" rx="4"/><text x="136" y="346" text-anchor="middle" class="tt sm">systemd</text><text x="136" y="366" text-anchor="middle" class="ts">start.sh</text></g>
         <g class="node" data-n="M"><rect class="nd" x="188" y="322" width="76" height="56" rx="4"/><text x="226" y="346" text-anchor="middle" class="tt">JVM</text><text x="226" y="366" text-anchor="middle" class="ts">Spring</text></g>
         <g id="bToken" class="badge"><rect x="181" y="388" width="90" height="18" rx="9" class="bd"/><text x="226" y="401" text-anchor="middle" class="bt">Vault token</text></g>
         <g id="bCreds" class="badge"><rect x="181" y="412" width="90" height="18" rx="2" class="bd"/><text x="226" y="425" text-anchor="middle" class="bt">DB creds</text></g>
@@ -221,14 +223,18 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
   </div>
 
   <div class="card">
-    <span class="tag rev">Review finding</span>
+    <span class="tag rev">Decision still open</span>
     <h3>2. The Secret ID only matters at login, so its lifetime decides whether restarts work.</h3>
-    <p>The plan reuses the same <code>secret-id</code> file whenever the app is started outside a deployment, and Spring logs in again with it once its token can no longer be renewed. With a 5-minute, single-use Secret ID, both fail. And the app runs under <code>nohup</code>, so after a crash or reboot nothing starts it at all.</p>
-    <p>Pick one: a periodic token plus a redeploy for every restart; an approved long-lived Secret ID bound to the host's IP, with old ones destroyed at each deploy; or a local Vault Proxy that keeps the login so the app never needs one.</p>
+    <p>The design replaces <code>nohup</code> with a systemd unit, so a crash or reboot now triggers a restart. That restart logs in again with the Secret ID in <code>vault.env</code>, so it only succeeds if the Secret ID is still valid.</p>
+    <div class="dec">
+      <div><b>Long-lived, bound to the host IP</b>Restarts and reboots work by themselves. Old Secret IDs are revoked at the next deploy. Needs approval.</div>
+      <div><b>5 minutes, single use (today)</b>The unit gives up after 3 failed starts; every restart goes back through the AAP job.</div>
+    </div>
+    <p>Either way the app's Vault token is periodic, so a running app never has to log in again.</p>
   </div>
 
   <div class="card">
-    <span class="tag rev">Review finding</span>
+    <span class="tag rev">Still to build in the app</span>
     <h3>3. Rotation happens without the app, so the app must catch up.</h3>
     <p>Vault changes the password with its own database account, whether or not the app is running. Spring Cloud Vault can re-read the new value, but the Hikari pool keeps the old one, so new connections start failing after the first rotation.</p>
     <p>Add a listener that pushes new credentials into Hikari, one retry on an authentication failure, and a short <code>max-lifetime</code>.</p>
@@ -247,10 +253,10 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
 <section id="loop">
   <h2>Old vs new: the same release, done both ways</h2>
   <div class="flow"><h3>Old</h3><ol>
-    <li>Write password into YAML</li><li>Build JAR</li><li>Deploy to hosts</li><li>Start with nohup</li><li>Connect</li><li class="bad">Rotate = edit every host, restart</li>
+    <li>Write password into YAML</li><li>Build JAR</li><li>Deploy to hosts</li><li class="bad">Start with nohup (no supervisor)</li><li>Connect</li><li class="bad">Rotate = edit every host, restart</li>
   </ol></div>
   <div class="flow"><h3>New (highlighted steps are new)</h3><ol>
-    <li>Build JAR, no secrets</li><li class="chg">AAP mints a Secret ID per host</li><li class="chg">Ansible places the protected file</li><li>Start (start.sh)</li><li class="chg">Log in, get a token</li><li class="chg">Read the current password</li><li>Connect</li><li class="chg">Vault rotates; app re-reads and refreshes the pool</li>
+    <li>Build JAR, no secrets</li><li class="chg">AAP mints a Secret ID per host</li><li class="chg">Ansible places the protected file</li><li class="chg">systemd starts start.sh, which execs Java</li><li class="chg">Log in, get a token</li><li class="chg">Read the current password</li><li>Connect</li><li class="chg">Health check, then revoke the old Secret ID</li><li class="chg">Vault rotates; app re-reads and refreshes the pool</li>
   </ol></div>
   <p class="small mute">The last step is only safe once the pool-refresh fix from point 3 is in place.</p>
   <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login: every yellow step exists only because the password is no longer written down.</div>
@@ -276,8 +282,8 @@ details ul{margin:10px 0 0;padding-left:20px}
 <section id="watch">
   <h2>Watch out</h2>
   <div class="box">
-    <p>The plan passed seven local tests, but no Vault request or real deployment has run yet, so the live integration is unproven.</p>
-    <p style="margin:0">Its startup checks only confirm that the process stays up and the port opens, not that Vault login and the database work.</p>
+    <p>Neither the plan nor the design has run against AAP, Vault or a real host yet, so the live integration is unproven.</p>
+    <p style="margin:0">Binding a Secret ID to the host IP fails if Vault sees a different address (NAT or a proxy); check it per host in DEV.</p>
   </div>
   <details>
     <summary>Left out on purpose</summary>
@@ -287,7 +293,7 @@ details ul{margin:10px 0 0;padding-left:20px}
       <li>AAP survey or prompt-on-launch setup: one-time configuration in the AAP UI.</li>
       <li>The path when Vault is disabled: it keeps today's behaviour.</li>
       <li>UAT rollout: not configured yet.</li>
-      <li>Smaller review items (the environment variable readable through <code>/proc</code>, file ownership, issuer-token renewal, old Secret IDs left valid): they harden the flow but don't change its shape.</li>
+      <li>Hardening details now in the design (root-only <code>vault.env</code>, audit metadata on each Secret ID, the daily issuer-token renewal job, <code>start.sh</code> refusing to run outside systemd): they protect the flow but don't change its shape.</li>
     </ul>
   </details>
   <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login, and until a real deployment proves it, that is still a plan.</div>
@@ -328,14 +334,15 @@ const STEPS=[
  {n:'G',a:'Gr',b:'Gr',k:'issuer token',c:'AAP injects the issuer token into the gateway from its own credential store.'},
  {n:'V',a:'Gt',b:'V',k:'issuer token',c:'The gateway uses it to ask Vault for a Secret ID for this host.'},
  {n:'G',a:'Vr',b:'Gr',k:'Secret ID',c:'Vault returns a new Secret ID: one per host.'},
- {n:'F',a:'Gb',b:'F',k:'Secret ID',c:'Ansible writes it to a locked file on the host. The issuer token stays behind.'},
- {n:'S',a:'Fr',b:'S',k:'Secret ID',c:'start.sh reads the file, with shell tracing switched off.'},
- {n:'M',a:'Sr',b:'M',k:'env var',c:'It exports the Secret ID and starts Java.'},
+ {n:'F',a:'Gb',b:'F',k:'Secret ID',c:'Ansible writes it to /etc/<app>/vault.env, readable only by root. The issuer token stays behind.'},
+ {n:'S',a:'Fr',b:'S',k:'Secret ID',c:'systemd reads vault.env as root and starts start.sh with the Secret ID in its environment.'},
+ {n:'M',a:'Sr',b:'M',k:'env var',c:'start.sh checks its inputs and execs Java, so systemd supervises the JVM directly.'},
  {n:'V',a:'Mt',b:'Vb',k:'Role ID + Secret ID',c:'Spring Cloud Vault logs in with the Role ID and the Secret ID.'},
  {n:'M',a:'Vb2',b:'Mt2',k:'Vault token',c:'Vault returns the app\u2019s own Vault token.'},
  {n:'V',a:'Mt',b:'Vb',k:'read creds',c:'Spring uses the token to read the static role\u2019s credentials.'},
  {n:'M',a:'Vb2',b:'Mt2',k:'DB creds',c:'Vault returns the current username and password.'},
- {n:'D',a:'Mr',b:'D',k:'SQL',c:'Hikari connects straight to PostgreSQL. Vault is no longer in the path.'}
+ {n:'D',a:'Mr',b:'D',k:'SQL',c:'Hikari connects straight to PostgreSQL. Vault is no longer in the path.'},
+ {n:'V',a:'Gt',b:'V',k:'revoke old ID',c:'Once the health check reports UP, the gateway revokes the host\u2019s previous Secret ID.'}
 ];
 const BADGES=[['bIssuer',1],['bSecret',4],['bToken',8],['bCreds',10]];
 const svg=document.getElementById('rel'),pkt=document.getElementById('pkt'),pr=document.getElementById('pktr'),pt=document.getElementById('pktt'),trail=document.getElementById('trail');
@@ -373,10 +380,10 @@ render();
 const QS=[
  ['Shift','In the new flow, which credential can create a Secret ID, and which can read the database password? Why does keeping them apart matter?',
   'Only the issuer token on the AAP gateway can create Secret IDs; only the app’s Vault token, obtained at login, can read the database credentials. A compromised app host gives an attacker that host’s login, not the power to mint more, and a leaked issuer token still cannot read any data.'],
- ['Mechanism','Walk through what happens between start.sh running and the first database query.',
-  'start.sh reads the secret-id file and exports it; Java starts; Spring resolves the placeholder, logs in with the Role ID and Secret ID, gets a Vault token, reads static-creds for the role, fills the datasource username and password, builds the Hikari pool and connects.'],
+ ['Mechanism','Walk through what happens between systemctl start and the first database query.',
+  'systemd reads vault.env as root and starts start.sh with the Secret ID in its environment; start.sh checks its inputs and execs Java; Spring resolves the placeholder, logs in with the Role ID and Secret ID, gets a Vault token, reads static-creds for the role, fills the datasource username and password, builds the Hikari pool and connects.'],
  ['Prediction','The Secret ID has a 5-minute TTL and a single use. The VM reboots the next day. What happens, and how could you fix it?',
-  'Nothing starts the app, because it runs under nohup with no supervisor. Even if someone runs start.sh, the login fails because the Secret ID has expired and was already used, so the app stays down until a redeploy mints a new one. Fixes: a systemd unit plus a redeploy for restarts, an approved long-lived Secret ID bound to the host, or a Vault Proxy that holds the login.']
+  'systemd starts the app on boot, but its login fails because the Secret ID has expired and was already used. After three failed starts the unit gives up, and the app stays down until the AAP job runs again for that host. Fixes: re-run AAP for every restart, an approved long-lived Secret ID bound to the host, or a Vault Proxy that holds the login.']
 ];
 const qs=document.getElementById('qs');
 qs.innerHTML=QS.map((q,i)=>'<div class="q"><label for="a'+i+'">'+(i+1)+'. '+q[1]+'</label><textarea id="a'+i+'" placeholder="Your answer"></textarea><p class="err" id="e'+i+'"></p><button type="button" data-r="'+i+'">Show model answer</button><div class="ans" id="m'+i+'"></div></div>').join('');
