@@ -167,6 +167,20 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
 .chain b{display:block;font-size:15px}.chain i{display:block;font-style:normal;color:var(--mute);font-size:13px;margin-bottom:4px}
 .chain div:not(:last-child)::after{content:"→";position:absolute;right:-10px;top:40%;font-weight:700}
 @media(max-width:600px){.chain{grid-template-columns:minmax(0,1fr)}.chain div:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-14px}}
+.stage{max-width:520px;margin:10px auto 4px;background:var(--plane);padding:6px}
+#rel{width:100%;height:auto;display:block;color:var(--ink)}
+#rel text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+#rel .tt{font-size:15px;font-weight:700}#rel .tt.sm{font-size:14px}#rel .ts{font-size:13px;fill:var(--mute)}
+#rel .nd{fill:var(--bg);stroke:var(--ink);stroke-width:1.5;transition:fill .3s}
+#rel .node.hot .nd{fill:var(--hi)}#rel .node.hot text{fill:#151515}
+#rel .host{fill:none;stroke:var(--mute);stroke-width:1.2;stroke-dasharray:5 4}
+#rel .stop{stroke:var(--warn);stroke-width:2;stroke-dasharray:6 4}
+#rel .badge{opacity:0;transition:opacity .4s}#rel .badge.on{opacity:1}
+#rel .bd{fill:var(--ink)}#rel .bt{font-size:12px;fill:var(--bg)!important;font-weight:700}#rel .bh{fill:var(--bg)}
+#rel .node.hot .bt{fill:var(--hi)!important}
+#rel .trail{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 4;opacity:.5}
+#pktr{fill:var(--hi);stroke:#151515;stroke-width:1.2}#pktt{font-size:13px;font-weight:700;fill:#151515!important}
+.dots{display:flex;gap:5px;justify-content:center;margin:0 0 10px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--plane2)}.dots i.on{background:var(--ink)}
 .steps{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px;padding:0;list-style:none}
 .steps li{font-size:14px;padding:6px 10px;background:var(--plane);color:var(--mute);transition:background .25s}
 .steps li.on{background:var(--hi);color:var(--hiink);font-weight:700}
@@ -179,17 +193,31 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
   <div class="card">
     <span class="tag">The plan says</span>
     <h3>1. Four credentials, one job each.</h3>
-    <p>The issuer token mints logins, the Secret ID logs in once, the app's Vault token reads, and the database credentials query. Each stays where its job is: the issuer token never reaches an application host.</p>
-    <div class="chain" aria-label="Where each credential lives">
-      <div><i>Deployment gateway</i><b>Issuer token</b>Mints one Secret ID per host</div>
-      <div><i>File on the host</i><b>Secret ID</b>Used with the Role ID to log in</div>
-      <div><i>Inside the JVM</i><b>App Vault token</b>Reads the static role's credentials</div>
-      <div><i>Hikari pool</i><b>DB username + password</b>Opens connections to PostgreSQL</div>
+    <p>Watch who holds what. The issuer token never leaves the gateway; the app ends up holding only its own Vault token and the database credentials.</p>
+    <div class="stage">
+      <svg id="rel" viewBox="0 0 400 470" role="img" aria-label="Animated release: Jenkins, AAP gateway, Vault, the app host and PostgreSQL, with each credential moving between them">
+        <g class="node" data-n="J"><rect class="nd" x="20" y="20" width="120" height="64" rx="4"/><text x="80" y="46" text-anchor="middle" class="tt">Jenkins</text><text x="80" y="66" text-anchor="middle" class="ts">builds the JAR</text></g>
+        <g class="node" data-n="V"><rect class="nd" x="250" y="20" width="130" height="102" rx="8"/>
+          <circle cx="315" cy="60" r="22" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M315 42v9M337 60h-9M315 78v-9M293 60h9" stroke="currentColor" stroke-width="1.5"/>
+          <rect x="374" y="48" width="6" height="24" fill="currentColor"/><text x="315" y="108" text-anchor="middle" class="tt">Vault</text></g>
+        <g class="node" data-n="G"><rect class="nd" x="20" y="150" width="120" height="70" rx="4"/><text x="80" y="172" text-anchor="middle" class="tt">AAP gateway</text>
+          <g id="bIssuer" class="badge"><path d="M28 189h92l7 7-7 7H28z" class="bd"/><circle cx="36" cy="196" r="3" class="bh"/><text x="44" y="200" class="bt">issuer token</text></g></g>
+        <line x1="10" y1="250" x2="150" y2="250" class="stop"/><text x="60" y="268" class="ts">issuer token stops here</text>
+        <rect x="20" y="282" width="258" height="168" rx="6" class="host"/><text x="30" y="302" class="ts">App host (VM)</text>
+        <g class="node" data-n="F"><path class="nd" d="M32 322h40l12 12v44H32z"/><path d="M72 322v12h12" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="58" y="396" text-anchor="middle" class="ts">secret-id</text>
+          <g id="bSecret" class="badge"><rect x="38" y="344" width="40" height="16" class="bd"/><text x="58" y="356" text-anchor="middle" class="bt">ID</text></g></g>
+        <g class="node" data-n="S"><rect class="nd" x="104" y="322" width="64" height="56" rx="4"/><text x="136" y="354" text-anchor="middle" class="tt sm">start.sh</text></g>
+        <g class="node" data-n="M"><rect class="nd" x="188" y="322" width="76" height="56" rx="4"/><text x="226" y="346" text-anchor="middle" class="tt">JVM</text><text x="226" y="366" text-anchor="middle" class="ts">Spring</text></g>
+        <g id="bToken" class="badge"><rect x="181" y="388" width="90" height="18" rx="9" class="bd"/><text x="226" y="401" text-anchor="middle" class="bt">Vault token</text></g>
+        <g id="bCreds" class="badge"><rect x="181" y="412" width="90" height="18" rx="2" class="bd"/><text x="226" y="425" text-anchor="middle" class="bt">DB creds</text></g>
+        <g class="node" data-n="D"><path class="nd" d="M298 340v74a40 10 0 0 0 80 0v-74"/><ellipse class="nd" cx="338" cy="340" rx="40" ry="10"/><text x="338" y="388" text-anchor="middle" class="ts">PostgreSQL</text></g>
+        <path id="trail" class="trail" d=""/>
+        <g id="pkt" opacity="0"><rect id="pktr" x="0" y="-11" height="22" rx="11"/><text id="pktt" x="0" y="4" text-anchor="middle"></text></g>
+      </svg>
     </div>
-    <p class="small mute">Step through the whole release, one stage at a time:</p>
-    <ol class="steps" id="steps"></ol>
     <p class="stepcap" id="stepcap" aria-live="polite"></p>
-    <div class="ctrl"><button id="back" type="button">Back</button><button id="next" type="button">Next</button><span class="small mute" id="stepn"></span></div>
+    <div class="dots" id="dots" aria-hidden="true"></div>
+    <div class="ctrl"><button id="back" type="button">Back</button><button id="next" type="button">Next</button><button id="play" type="button">Play</button><span class="small mute" id="stepn"></span></div>
   </div>
 
   <div class="card">
@@ -294,24 +322,53 @@ pre.fallback{white-space:pre-wrap;background:var(--plane);padding:12px;font-size
 
 <script>
 {
+const P={J:[80,86],G:[80,148],Gt:[140,172],Gr:[140,186],Gb:[40,222],V:[250,78],Vr:[250,92],Vb:[292,124],Vb2:[306,124],F:[46,320],Fr:[84,350],S:[104,350],Sr:[168,350],M:[188,350],Mt:[222,320],Mt2:[236,320],Mr:[264,360],D:[298,376]};
 const STEPS=[
- ['Build','Jenkins and DevX build the JAR with no secrets and read the non-secret Vault settings from ci-config.yaml.'],
- ['AAP job','DevX launches the DEV1 AAP job. AAP injects the issuer token from its own credential store, never through extra variables.'],
- ['Gateway','The gateway playbook downloads the artifact and runs the core playbook, passing the token only through the process environment.'],
- ['Mint per host','For each host, the gateway asks Vault for a new Secret ID. The app host never sees the issuer token.'],
- ['Protected files','Ansible installs the secret-id file and the Vault properties on the host: directory 0700, files 0600.'],
- ['start.sh','The script reads the file, exports the Secret ID with shell tracing off, and starts Java with nohup.'],
- ['Login','Spring Cloud Vault logs in with the Role ID and Secret ID and gets the app’s Vault token.'],
- ['Read creds','With that token it reads the static role and fills spring.datasource.username and password.'],
- ['Connect','Hikari opens connections to PostgreSQL. Startup checks confirm the process and the port.']
+ {n:'J',a:'J',b:'G',k:'JAR',c:'Jenkins builds the JAR with no secrets in it and starts the AAP job.'},
+ {n:'G',a:'Gr',b:'Gr',k:'issuer token',c:'AAP injects the issuer token into the gateway from its own credential store.'},
+ {n:'V',a:'Gt',b:'V',k:'issuer token',c:'The gateway uses it to ask Vault for a Secret ID for this host.'},
+ {n:'G',a:'Vr',b:'Gr',k:'Secret ID',c:'Vault returns a new Secret ID: one per host.'},
+ {n:'F',a:'Gb',b:'F',k:'Secret ID',c:'Ansible writes it to a locked file on the host. The issuer token stays behind.'},
+ {n:'S',a:'Fr',b:'S',k:'Secret ID',c:'start.sh reads the file, with shell tracing switched off.'},
+ {n:'M',a:'Sr',b:'M',k:'env var',c:'It exports the Secret ID and starts Java.'},
+ {n:'V',a:'Mt',b:'Vb',k:'Role ID + Secret ID',c:'Spring Cloud Vault logs in with the Role ID and the Secret ID.'},
+ {n:'M',a:'Vb2',b:'Mt2',k:'Vault token',c:'Vault returns the app\u2019s own Vault token.'},
+ {n:'V',a:'Mt',b:'Vb',k:'read creds',c:'Spring uses the token to read the static role\u2019s credentials.'},
+ {n:'M',a:'Vb2',b:'Mt2',k:'DB creds',c:'Vault returns the current username and password.'},
+ {n:'D',a:'Mr',b:'D',k:'SQL',c:'Hikari connects straight to PostgreSQL. Vault is no longer in the path.'}
 ];
-const ol=document.getElementById('steps'),cap=document.getElementById('stepcap'),num=document.getElementById('stepn');
-ol.innerHTML=STEPS.map((s,i)=>'<li data-i="'+i+'">'+s[0]+'</li>').join('');
-let cur=0;
-const show=()=>{ol.querySelectorAll('li').forEach((li,i)=>li.classList.toggle('on',i===cur));cap.textContent=STEPS[cur][1];num.textContent=(cur+1)+' / '+STEPS.length;};
-document.getElementById('next').addEventListener('click',()=>{cur=(cur+1)%STEPS.length;show();});
-document.getElementById('back').addEventListener('click',()=>{cur=(cur-1+STEPS.length)%STEPS.length;show();});
-show();
+const BADGES=[['bIssuer',1],['bSecret',4],['bToken',8],['bCreds',10]];
+const svg=document.getElementById('rel'),pkt=document.getElementById('pkt'),pr=document.getElementById('pktr'),pt=document.getElementById('pktt'),trail=document.getElementById('trail');
+const cap=document.getElementById('stepcap'),num=document.getElementById('stepn'),dots=document.getElementById('dots'),playB=document.getElementById('play');
+dots.innerHTML=STEPS.map(()=>'<i></i>').join('');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cur=-1,anim=0,timer=0;
+function place(x,y){pkt.setAttribute('transform','translate('+x+' '+y+')');}
+function render(){
+ const s=STEPS[cur];
+ svg.querySelectorAll('.node').forEach(g=>g.classList.toggle('hot',s&&g.dataset.n===s.n));
+ BADGES.forEach(([id,at])=>document.getElementById(id).classList.toggle('on',cur>=at));
+ dots.querySelectorAll('i').forEach((d,i)=>d.classList.toggle('on',i===cur));
+ num.textContent=cur<0?'':(cur+1)+' / '+STEPS.length;
+ cancelAnimationFrame(anim);
+ if(!s){cap.textContent='Press Play, or Next to go one step at a time.';pkt.setAttribute('opacity','0');trail.setAttribute('d','');return;}
+ cap.textContent=s.c;
+ pt.textContent=s.k;const w=Math.max(44,pt.getComputedTextLength()+22);pr.setAttribute('x',-w/2);pr.setAttribute('width',w);
+ const A=P[s.a],B=P[s.b];pkt.setAttribute('opacity','1');
+ trail.setAttribute('d',s.a===s.b?'':'M'+A[0]+' '+A[1]+'L'+B[0]+' '+B[1]);
+ const clamp=(x)=>Math.min(400-w/2-2,Math.max(w/2+2,x));
+ if(still||s.a===s.b){place(clamp(B[0]),B[1]);return;}
+ const t0=performance.now(),dur=900;
+ const f=(t)=>{let k=Math.min(1,(t-t0)/dur);k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+  place(clamp(A[0]+(B[0]-A[0])*k),A[1]+(B[1]-A[1])*k);if(k<1)anim=requestAnimationFrame(f);};
+ anim=requestAnimationFrame(f);
+}
+function stopPlay(){clearInterval(timer);timer=0;playB.textContent='Play';}
+function go(d){cur=Math.max(-1,Math.min(STEPS.length-1,cur+d));render();if(cur>=STEPS.length-1)stopPlay();}
+document.getElementById('next').addEventListener('click',()=>{stopPlay();if(cur>=STEPS.length-1)cur=-1;go(1);});
+document.getElementById('back').addEventListener('click',()=>{stopPlay();go(-1);});
+playB.addEventListener('click',()=>{if(timer){stopPlay();return;}if(cur>=STEPS.length-1)cur=-1;go(1);timer=setInterval(()=>go(1),2400);playB.textContent='Pause';});
+render();
 
 const QS=[
  ['Shift','In the new flow, which credential can create a Secret ID, and which can read the database password? Why does keeping them apart matter?',
