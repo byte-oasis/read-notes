@@ -50,13 +50,13 @@ header{padding:48px 0 20px}.meta{font-size:15px;color:var(--mute);margin:0 0 6px
 nav.toc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;padding:0 0 18px}nav.toc a{color:var(--ink)}
 </style>
 <header>
-  <p class="meta">Explainer · 7 December 2026, rewritten 9 December · Source: <a href="https://github.com/byte-oasis/vault-database-poc">vault-database-poc</a> and what DEV showed</p>
+  <p class="meta">Explainer · 7 December 2026, rewritten 9 December · Sources: <a href="https://github.com/byte-oasis/vault-database-poc">vault-database-poc</a>, the Spring Cloud Vault 5.1.0 and Spring Vault 4.1.2 source, and what DEV showed</p>
   <h1>How a Spring Boot app keeps its database password in step with Vault</h1>
   <p class="mute">For engineers moving an app's PostgreSQL credentials into a HashiCorp Vault static role. Only the app, Vault and the database are covered here; how the app is built and deployed is left out.</p>
 </header>
 <div class="tldr" role="note"><small>Core idea</small><p>The app <mark>asks Vault</mark> for the database password, and asks again whenever Vault changes it.</p></div>
 <nav class="toc" aria-label="Sections">
-  <a href="#shift">The big shift</a><a href="#picture">Picture it</a><a href="#remember">Three things to remember</a><a href="#loop">Old vs new</a><a href="#use">Switch it on</a><a href="#words">Words you need</a><a href="#watch">Watch out</a><a href="#check">Check yourself</a><a href="#mine">My explanation</a><a href="#gaps">Open gaps</a>
+  <a href="#shift">The big shift</a><a href="#picture">Picture it</a><a href="#remember">Three things to remember</a><a href="#loop">Old vs new</a><a href="#code">Under the hood</a><a href="#use">Switch it on</a><a href="#words">Words you need</a><a href="#watch">Watch out</a><a href="#check">Check yourself</a><a href="#mine">My explanation</a><a href="#gaps">Open gaps</a>
 </nav>
 
 <style>
@@ -254,6 +254,76 @@ username        app_user
 </section>
 
 <style>
+.dh{font-size:20px;margin:30px 0 10px}
+.tree{margin:12px 0 18px}
+.tree .row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px;align-items:stretch;margin-bottom:6px}
+.tree .q{background:var(--plane);padding:10px 12px;font-size:14px;line-height:1.4;border-left:5px solid var(--warn)}
+.tree .q b{display:block;font-size:15px}
+.tree .alt{border:1.5px dashed var(--line);padding:10px 12px;font-size:13px;color:var(--mute);line-height:1.4}
+.tree .alt b{color:var(--ink)}
+.tree .down{font-size:13px;color:var(--warn);font-weight:700;padding:0 0 6px 14px}
+.tree .end{background:var(--warn);color:var(--bg);padding:12px 14px;font-weight:700}
+.tree .end span{display:block;font-weight:400;font-size:14px;margin-top:4px}
+.tree .start{background:var(--ink);color:var(--bg);padding:10px 12px;font-size:14px;margin-bottom:8px}
+@media(max-width:600px){.tree .row{grid-template-columns:minmax(0,1fr)}}
+.wire{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px;font-size:14px}
+.wire div{background:var(--plane);padding:10px 12px;line-height:1.35;position:relative}
+.wire b{display:block;font-size:15px}.wire i{font-style:normal;color:var(--mute);font-size:13px;display:block}
+.wire .y{background:var(--hi);color:var(--hiink)}.wire .y i{color:#3a3a35}
+.wire .a{grid-column:span 3;text-align:center;font-weight:700;background:none;padding:0;color:var(--mute)}
+@media(max-width:600px){.wire{grid-template-columns:minmax(0,1fr)}.wire .a{grid-column:auto}}
+.tour{border:1.5px solid var(--ink);margin:10px 0 16px}
+.tour .th{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:10px 12px;background:var(--ink);color:var(--bg);font-size:14px}
+.tour .th b{font:600 14px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.tour .th a{color:var(--hi)}
+.tour pre{margin:0;background:var(--plane);font-size:13px;line-height:1.55;padding:12px 0}
+.tour pre span{display:block;padding:0 12px;white-space:pre;width:max-content;min-width:100%}
+.tour pre span.hl{background:var(--hi);color:var(--hiink)}
+.tour .tn{padding:12px 14px 4px;font-size:16px;margin:0;min-height:96px}
+.tour .ctrl{padding:0 12px 4px}
+.tour .td{display:flex;gap:5px;padding:0 12px 12px}.tour .td i{width:8px;height:8px;border-radius:50%;background:var(--plane2)}.tour .td i.on{background:var(--ink)}
+</style>
+<section id="code">
+  <h2>Under the hood: the code</h2>
+  <p class="small mute">Read from the source of Spring Cloud Vault 5.1.0 and Spring Vault 4.1.2 (what Spring Cloud 2026.0.0 brings), HikariCP 7.1.0 (Spring Boot 4.2.0) and the starter in <a href="https://github.com/byte-oasis/vault-database-poc/tree/861daca2d4b178b53aac32288764895dfc95d20c">vault-database-poc</a>. Excerpts are trimmed (… marks a cut) and link to the full file.</p>
+
+  <h3 class="dh">A. Why the dependencies read a static role only once</h3>
+  <div class="tree" aria-label="How Spring Vault decides what to do with a static-creds answer">
+    <div class="start">Vault answers <code style="background:none;color:inherit">static-creds/&lt;role&gt;</code>: no <code style="background:none;color:inherit">lease_id</code>, <code style="background:none;color:inherit">lease_duration</code> 0, <code style="background:none;color:inherit">ttl</code> inside data. Spring Cloud Vault asked in <b>RENEW</b> mode.</div>
+    <div class="row"><div class="q"><b>Has a lease_id?</b>No</div><div class="alt"><b>If yes:</b> <code>Lease.of(…)</code>, renewed on a timer (dynamic roles)</div></div>
+    <div class="row"><div class="q"><b>ROTATE mode and lease_duration &gt; 0?</b>No: mode is RENEW and the duration is 0</div><div class="alt"><b>If yes:</b> <code>Lease.fromTimeToLive(…)</code>, re-read on expiry (key-value secrets)</div></div>
+    <div class="row"><div class="q"><b>So: <code>Lease.none()</code>.</b> Renewable? Rotate-only? Has a lease ID?</div><div class="alt">All three are no</div></div>
+    <div class="end">No timer is created<span>One <code style="background:none;color:inherit">SecretLeaseCreatedEvent</code> at startup, then silence. <code style="background:none;color:inherit">min-renewal</code> and <code style="background:none;color:inherit">expiry-threshold</code> are never used.</span></div>
+  </div>
+  <div class="tour" id="tourA">
+    <div class="th"><b class="tf"></b><span class="tl"></span><a class="tu" href="#">source</a></div>
+    <pre class="tc"></pre>
+    <p class="tn" aria-live="polite"></p>
+    <div class="ctrl"><button type="button" class="tb">Back</button><button type="button" class="tx">Next</button><span class="small mute tp"></span></div>
+    <div class="td" aria-hidden="true"></div>
+  </div>
+
+  <h3 class="dh">B. What the starter does instead</h3>
+  <div class="wire" aria-label="How the starter's classes are wired">
+    <div><b>HikariDataSource</b><i>Spring Boot's pool, unchanged type</i></div>
+    <div class="y"><b>VaultCredentialDataSource</b><i>opens each new connection</i></div>
+    <div><b>PostgreSQL</b><i>checks the password</i></div>
+    <div class="a">↓ asks for the current credentials ↓</div>
+    <div class="y"><b>CredentialRefreshScheduler</b><i>re-reads at ttl + 2 s</i></div>
+    <div class="y"><b>StaticCredentialStore</b><i>holds them; re-reads on refusal</i></div>
+    <div><b>VaultStaticCredentialFetcher</b><i>reads static-creds, keeps ttl</i></div>
+  </div>
+  <div class="tour" id="tourB">
+    <div class="th"><b class="tf"></b><span class="tl"></span><a class="tu" href="#">source</a></div>
+    <pre class="tc"></pre>
+    <p class="tn" aria-live="polite"></p>
+    <div class="ctrl"><button type="button" class="tb">Back</button><button type="button" class="tx">Next</button><span class="small mute tp"></span></div>
+    <div class="td" aria-hidden="true"></div>
+  </div>
+  <div class="call"><b>Core idea</b>The app asks Vault for the password: Spring's code asks once because it only follows leases, and the starter asks again by following the ttl.</div>
+</section>
+
+<style>
 .kv{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:2px 14px;font-size:15px}
 .kv>*{padding:8px 0;border-bottom:1px solid var(--line)}
 @media(max-width:600px){.kv{grid-template-columns:minmax(0,1fr)}.kv span{border-bottom-width:2px;padding-top:0}.kv code{border:0}}
@@ -425,7 +495,7 @@ ck.addEventListener('change',cnt);cnt();
 
 const QS=[
  ['Shift','Why doesn’t Spring Cloud Vault on its own pick up a rotated static-role password?',
-  'Its refresh logic only renews Vault leases. A static-creds answer has no lease, so after the startup read nothing reads it again, and Hikari keeps the password it was built with.'],
+  'Its refresh logic only follows Vault leases. A static-creds answer has no lease_id and a lease_duration of 0, so SecretLeaseContainer turns it into Lease.none() and schedules nothing; the ttl inside the data is never read. And even an event would only update a PropertySource, while Hikari keeps the password it was built with.'],
  ['Mechanism','Vault’s scheduled rotation happens at 02:00:00. What happens to a new connection opened at 02:00:01, and to one opened at 02:00:03?',
   'At 02:00:01 the app still holds the old password (the starter re-reads at ttl + 2 s), so the connection is refused with 28P01, the starter re-reads Vault and retries once, and it succeeds. At 02:00:03 the scheduled re-read has already happened, so the connection uses the new password first time.'],
  ['Prediction','Someone forces a rotation at 10:00 and the next scheduled one is tomorrow. What happens to (a) open connections and (b) the next new connection?',
@@ -446,5 +516,161 @@ document.getElementById('copy').addEventListener('click',async()=>{
 });
 }
 </script>
+<script>
+{
+const SCV='https://github.com/spring-cloud/spring-cloud-vault/blob/v5.1.0/';
+const SV='https://github.com/spring-projects/spring-vault/blob/4.1.2/spring-vault-core/src/main/java/org/springframework/vault/core/';
+const ST='https://github.com/byte-oasis/vault-database-poc/blob/861daca2d4b178b53aac32288764895dfc95d20c/vault-db-credentials-starter/src/main/java/io/byteoasis/vault/dbcredentials/';
+const TOURS={
+tourA:[
+ {f:'VaultConfigDatabaseBootstrapConfiguration.java',l:'spring-cloud-vault-config-databases 5.1.0',u:SCV+'spring-cloud-vault-config-databases/src/main/java/org/springframework/cloud/vault/config/databases/VaultConfigDatabaseBootstrapConfiguration.java#L84-L94',h:[0],
+  c:`private final String credPath = properties.isStaticRole() ? "static-creds" : "creds";
+
+@Override
+public String getPath() {
+    return String.format("%s/%s/%s", properties.getBackend(), this.credPath, properties.getRole());
+}`,
+  n:'static-role: true changes only which path is read. Nothing else in the databases module knows the credentials will rotate.'},
+ {f:'VaultConfigDataLoader.java',l:'spring-cloud-vault-config 5.1.0',u:SCV+'spring-cloud-vault-config/src/main/java/org/springframework/cloud/vault/config/VaultConfigDataLoader.java#L341-L353',h:[8],
+  c:`private RequestedSecret getRequestedSecret(SecretBackendMetadata accessor) {
+    if (accessor instanceof LeasingSecretBackendMetadata) {
+        …
+    }
+    if (accessor instanceof KeyValueSecretBackendMetadata) {
+        return RequestedSecret.rotating(accessor.getPath());
+    }
+
+    return RequestedSecret.renewable(accessor.getPath());
+}`,
+  n:'During startup, each vault:// location becomes a RequestedSecret. The database backend is neither a leasing nor a key-value backend, so it falls through to RENEW mode: "keep renewing this lease".'},
+ {f:'SecretLeaseContainer.java',l:'spring-vault-core 4.1.2',u:SV+'lease/SecretLeaseContainer.java#L481-L492',h:[8],
+  c:`VaultResponseSupport<Map<String, Object>> secrets = doGetSecrets(requestedSecret);
+…
+if (StringUtils.hasText(secrets.getLeaseId())) {
+    lease = Lease.of(secrets.getLeaseId(), Duration.ofSeconds(secrets.getLeaseDuration()),
+            secrets.isRenewable());
+} else if (isRotatingGenericSecret(requestedSecret, secrets)) {
+    lease = Lease.fromTimeToLive(Duration.ofSeconds(secrets.getLeaseDuration()));
+} else {
+    lease = Lease.none();
+}`,
+  n:'The container reads the secret once and looks only at the top-level lease fields. static-creds has no lease_id and a lease_duration of 0, so it lands on Lease.none(). The ttl inside data is never looked at.'},
+ {f:'SecretLeaseContainer.java',l:'spring-vault-core 4.1.2',u:SV+'lease/SecretLeaseContainer.java#L507-L511',h:[2,3],
+  c:`private static boolean isRotatingGenericSecret(RequestedSecret requestedSecret,
+        VaultResponseSupport<Map<String, Object>> secrets) {
+    return Mode.ROTATE.equals(requestedSecret.getMode()) && !secrets.isRenewable()
+            && secrets.getLeaseDuration() > 0;
+}`,
+  n:'Asking in ROTATE mode wouldn’t help either: rotation also needs lease_duration > 0, and static-creds reports 0.'},
+ {f:'SecretLeaseContainer.java',l:'spring-vault-core 4.1.2',u:SV+'lease/SecretLeaseContainer.java#L494-L501',h:[0,2,4,7],
+  c:`if (renewalScheduler.isLeaseRenewable(lease, requestedSecret)) {
+    scheduleLeaseRenewal(requestedSecret, lease, renewalScheduler);
+} else if (renewalScheduler.isLeaseRotateOnly(lease, requestedSecret)) {
+    scheduleLeaseRotation(requestedSecret, lease, renewalScheduler);
+} else if (lease.hasLeaseId()) {
+    renewalScheduler.associateLease(lease);
+}
+callback.accept(secrets, lease);`,
+  n:'Lease.none() is not renewable, not rotate-only and has no lease ID, so no timer is created. min-renewal and expiry-threshold are only passed to the two schedule… methods, which is why a 10 s setting changed nothing. The callback publishes a single SecretLeaseCreatedEvent, at startup.'},
+ {f:'LeaseAwareVaultPropertySource.java',l:'spring-vault-core 4.1.2',u:SV+'env/LeaseAwareVaultPropertySource.java#L226-L246',h:[2,5],
+  c:`protected void handleLeaseEvent(SecretLeaseEvent leaseEvent, Map<String, Object> properties) {
+    …
+    if (leaseEvent instanceof SecretLeaseCreatedEvent created) {
+        Map<String, Object> secrets = doTransformProperties(flattenMap(created.getSecrets()));
+        …
+        properties.putAll(secrets);
+    }
+}`,
+  n:'Where events do arrive (dynamic roles), they only refill this PropertySource map. Spring Boot copied spring.datasource.username and password into the HikariDataSource when it built the bean, so the pool never sees later values. That’s the second reason extra code is needed.'}
+],
+tourB:[
+ {f:'VaultDbCredentialsAutoConfiguration.java',l:'starter',u:ST+'VaultDbCredentialsAutoConfiguration.java',h:[2],
+  c:`@AutoConfiguration
+@ConditionalOnClass({ HikariDataSource.class, VaultOperations.class })
+@ConditionalOnProperty(prefix = "spring.cloud.vault.database", name = { "enabled", "static-role" }, havingValue = "true")
+@EnableConfigurationProperties(VaultDbCredentialsProperties.class)
+public class VaultDbCredentialsAutoConfiguration {
+    // beans: StaticCredentialStore, CredentialRefreshScheduler,
+    //        static BeanPostProcessor vaultCredentialHikariPostProcessor
+    …
+}`,
+  n:'Spring Boot finds this class through META-INF/spring/…AutoConfiguration.imports. It switches on only when the existing Spring Cloud Vault settings say "database" and "static role", so no new configuration is needed.'},
+ {f:'VaultCredentialHikariPostProcessor.java',l:'starter',u:ST+'VaultCredentialHikariPostProcessor.java',h:[3,4,5,6],
+  c:`if (bean instanceof HikariDataSource hikari && hikari.getDataSource() == null) {
+    // (checks: pool not started yet, jdbc URL present)
+    …
+    hikari.setDataSource(new VaultCredentialDataSource(hikari.getJdbcUrl(), hikari.getDriverClassName(),
+            hikari.getDataSourceProperties(), store::getObject));
+    hikari.setUsername(null);
+    hikari.setPassword(null);
+}`,
+  n:'Runs before the pool starts. The bean stays a HikariDataSource; it just gets a source for its connections, and its own username and password are cleared.'},
+ {f:'PoolBase.java',l:'HikariCP 7.1.0',u:'https://github.com/brettwooldridge/HikariCP/blob/HikariCP-7.1.0/src/main/java/com/zaxxer/hikari/pool/PoolBase.java#L367-L373',h:[5],
+  c:`final var credentials = getCredentials();
+final var username = credentials.getUsername();
+final var password = credentials.getPassword();
+…
+
+connection = (username == null) ? dataSource.getConnection() : dataSource.getConnection(username, password);`,
+  n:'This is why clearing the username matters: with none set, Hikari calls dataSource.getConnection() for every new physical connection, which lands in the starter’s code.'},
+ {f:'VaultCredentialDataSource.java',l:'starter',u:ST+'VaultCredentialDataSource.java',h:[3,14],
+  c:`StaticCredentialStore credentialStore = store.get();
+StaticCredentials used = credentialStore.current();
+try {
+    return connect(used);
+}
+catch (SQLException ex) {
+    if (!isAuthenticationFailure(ex)) {      // SQLState class 28, e.g. 28P01
+        throw ex;
+    }
+    … newer = credentialStore.refreshAfterAuthFailure(used);
+    if (!newer) {
+        throw ex;
+    }
+    log.warn("Database refused the credentials …; retrying once …");
+    return connect(credentialStore.current());
+}`,
+  n:'Each new connection uses the credentials held right now. A wrong-password refusal re-reads Vault and retries exactly once; any other error passes through unchanged.'},
+ {f:'StaticCredentialStore.java',l:'starter',u:ST+'StaticCredentialStore.java',h:[0,5],
+  c:`public synchronized boolean refreshAfterAuthFailure(StaticCredentials used) {
+    StaticCredentials c = current;
+    if (c != null && !c.sameSecretAs(used)) {
+        return true; // another thread already picked up newer credentials
+    }
+    if (c != null && Duration.between(c.fetchedAt(), clock.instant()).compareTo(minRereadInterval) < 0) {
+        …
+        return false;
+    }
+    refresh();
+    return !current.sameSecretAs(used);
+}`,
+  n:'synchronized, so ten connections failing together cause one Vault read, not ten. The 10 s limit keeps a genuinely wrong password from hammering Vault or the database.'},
+ {f:'VaultStaticCredentialFetcher.java + CredentialRefreshScheduler.java',l:'starter',u:ST+'VaultStaticCredentialFetcher.java',h:[0,5],
+  c:`long ttlSeconds = (data.get("ttl") instanceof Number n) ? n.longValue() : 0L;
+return new StaticCredentials(username, password, Duration.ofSeconds(Math.max(ttlSeconds, 0L)), clock.instant());
+
+// CredentialRefreshScheduler
+static Duration nextDelay(Duration ttl, VaultDbCredentialsProperties properties) {
+    Duration delay = (ttl.isNegative() ? Duration.ZERO : ttl).plus(properties.readAfterRotation());
+    return (delay.compareTo(properties.maxCheckInterval()) > 0) ? properties.maxCheckInterval() : delay;
+}`,
+  n:'Here is the difference from SecretLeaseContainer: the starter reads ttl from inside data, the field Spring Vault ignores, and schedules the next read 2 s after it, capped at 5 minutes.'}
+]};
+Object.keys(TOURS).forEach(id=>{
+ const box=document.getElementById(id),steps=TOURS[id];let i=0;
+ const pre=box.querySelector('.tc'),dots=box.querySelector('.td');
+ dots.innerHTML=steps.map(()=>'<i></i>').join('');
+ const draw=()=>{const s=steps[i];
+  box.querySelector('.tf').textContent=s.f;box.querySelector('.tl').textContent=s.l;box.querySelector('.tu').href=s.u;
+  pre.textContent='';s.c.split('\n').forEach((line,k)=>{const sp=document.createElement('span');sp.textContent=line||' ';if(s.h.includes(k))sp.className='hl';pre.appendChild(sp);});
+  box.querySelector('.tn').textContent=s.n;box.querySelector('.tp').textContent=(i+1)+' / '+steps.length;
+  dots.querySelectorAll('i').forEach((d,k)=>d.classList.toggle('on',k===i));};
+ box.querySelector('.tx').addEventListener('click',()=>{i=(i+1)%steps.length;draw();});
+ box.querySelector('.tb').addEventListener('click',()=>{i=(i-1+steps.length)%steps.length;draw();});
+ draw();
+});
+}
+</script>
+
 </body>
 </html>
