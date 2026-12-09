@@ -6,35 +6,42 @@
 <title>App, Vault and database</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Caslon+Text:wght@400;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: an engineer's field note: plain, exact, a little dry.
-   IDEA: an architect's monograph of three parties: the app, Vault and the database, one exact drawing per idea.
-   PICTURE: the same rotation seen twice: a password written down once vs. a password asked for again.
-   COLOUR and TYPE: white, black, concrete planes; safety yellow marks only what is new; red only for a refusal.
-   LAYOUT: one 70ch column with figures that break wider; the core idea repeats at the end of every section. */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#151515,#ecebe7);--mute:light-dark(#55554f,#a9a8a1);
---plane:light-dark(#ecece8,#262624);--plane2:light-dark(#d8d8d4,#33332f);--line:light-dark(#c9c9c3,#3c3c38);
---hi:#ffe600;--hiink:#151515;--warn:light-dark(#8a1c1c,#ff9b8f)}
+/* VOICE: a central bank bulletin for an engineering change: calm, exact, the finding first.
+   IDEA: a printed technical bulletin whose figures move: each key point gets one live diagram.
+   PICTURE: the app, Vault and PostgreSQL as three stations with the password travelling between them.
+   COLOUR and TYPE: white and ink, one deep teal for "works / new", red only for a refusal; Libre Caslon titles, Inter text.
+   LAYOUT: one reading column, figures on soft planes, the core idea repeated as a teal rule at each section's end. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6ecec);--mute:light-dark(#5a6168,#98a5a7);
+--plane:light-dark(#f2f5f5,#142026);--plane2:light-dark(#dfe7e7,#1f3036);--line:light-dark(#d3dbdb,#29393f);
+--acc:light-dark(#0b5d63,#5cc2c9);--hi:light-dark(#cfe7e6,#164a50);--hiink:light-dark(#063a3e,#e3f6f5);
+--warn:light-dark(#a3261f,#ff8f86);--code:#0f1b1f;--codeink:#dbe6e6}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
-main{max-width:860px;margin:0 auto;padding:0 max(5vw,16px) 64px}
-h1{font-size:clamp(32px,6vw,48px);line-height:1.05;font-weight:500;text-wrap:balance;margin:0 0 12px}
-h2{font-size:28px;line-height:1.15;font-weight:500;margin:0 0 16px;text-wrap:balance}
-h3{font-size:19px;font-weight:700;margin:0 0 6px}
-p{margin:0 0 14px}section{padding:44px 0 8px;border-top:1px solid var(--line)}
-code{font:15px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--plane);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:880px;margin:0 auto;padding:0 max(5vw,16px) 72px}
+h1,h2,.serif{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.08;text-wrap:balance;margin:0 0 14px;letter-spacing:-.01em}
+h2{font-size:30px;line-height:1.15;margin:0 0 18px;text-wrap:balance}
+h3{font-size:18px;font-weight:600;margin:0 0 6px}
+p{margin:0 0 14px}section{padding:56px 0 8px;border-top:1px solid var(--line)}
+a{color:var(--acc)}
+code{font:14.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--plane);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
 pre{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--plane);padding:12px 14px;overflow-x:auto;margin:0 0 14px}
 pre code{background:none;padding:0;font-size:inherit}
 .mute{color:var(--mute)}.small{font-size:14px}
-.call{margin:22px 0 8px;padding:14px 16px;background:var(--plane);border-left:6px solid var(--hi)}
-.call b{display:block;font-size:13px;color:var(--mute);font-weight:500;margin-bottom:2px}
-button{font:inherit;font-size:16px;min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:4px;cursor:pointer}
-button:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.call{margin:26px 0 8px;padding:14px 18px;background:var(--plane);border-left:4px solid var(--acc)}
+.call b{display:block;font-size:12px;letter-spacing:.04em;color:var(--acc);font-weight:600;margin-bottom:2px}
+button{font:inherit;font-size:15px;font-weight:500;min-height:44px;padding:8px 16px;border:1.5px solid var(--acc);background:transparent;color:var(--acc);border-radius:22px;cursor:pointer;transition:background .2s}
+button:hover{background:var(--hi)}
+button:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .ctrl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .stepcap{min-height:52px;font-size:16px;margin:4px 0 10px}
 html{scroll-padding-top:16px;scroll-behavior:smooth}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--warn) 30%,transparent)}}
+@keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -42,19 +49,45 @@ html{scroll-padding-top:16px;scroll-behavior:smooth}
 <main>
 
 <style>
-header{padding:48px 0 20px}.meta{font-size:15px;color:var(--mute);margin:0 0 6px}
-.tldr{background:var(--ink);color:var(--bg);padding:clamp(20px,4vw,32px);margin:8px 0 18px}
-.tldr small{display:block;font-size:13px;opacity:.75;margin-bottom:6px}
-.tldr p{font-size:clamp(22px,4vw,30px);line-height:1.2;margin:0;font-weight:500;text-wrap:balance}
-.tldr mark{background:var(--hi);color:var(--hiink);padding:0 4px}
-nav.toc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;padding:0 0 18px}nav.toc a{color:var(--ink)}
+header{padding:56px 0 8px}.meta{font-size:14px;color:var(--mute);margin:0 0 10px}
+.lede{font-size:18px;color:var(--mute);max-width:62ch}
+.core{border-top:3px solid var(--acc);border-bottom:1px solid var(--line);padding:16px 0 18px;margin:22px 0 18px}
+.core small{display:block;font-size:12px;letter-spacing:.06em;color:var(--acc);font-weight:600;margin-bottom:4px}
+.core p{font-family:"Libre Caslon Text",Georgia,serif;font-size:clamp(24px,4vw,32px);line-height:1.2;margin:0;text-wrap:balance}
+.core mark{background:var(--hi);color:var(--hiink);padding:0 6px}
+.heroanim{margin:0 0 22px;background:var(--plane);padding:10px 10px 12px;border-radius:10px}
+.heroanim svg{width:100%;max-width:560px;height:auto;display:block;margin:0 auto;color:var(--ink)}
+.heroanim text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
+.heroanim .tt{font-size:15px;font-weight:600}.heroanim .ts{font-size:13px;fill:var(--mute)}
+.heroanim .nd{fill:var(--bg);stroke:var(--ink);stroke-width:1.5;transition:fill .3s}
+.heroanim .hot .nd{fill:var(--hi)}.heroanim .hot text{fill:var(--hiink)}
+.heroanim .ring{fill:none;stroke:var(--acc);stroke-width:2;stroke-dasharray:6 6;transform-box:fill-box;transform-origin:center;opacity:0}
+.heroanim .ring.on{opacity:1;animation:spin 1.4s linear}
+.heroanim figcaption{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 6px 0;font-size:15px;min-height:52px}.heroanim figcaption button{flex:none}
+#hpk rect{fill:var(--acc)}#hpk text{fill:#fff;font-size:13px;font-weight:600}#hpk.rot rect{fill:var(--warn)}
+.htrail{fill:none;stroke:var(--acc);stroke-width:1.5;stroke-dasharray:4 4;opacity:.6}
+nav.toc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;padding:0 0 22px}nav.toc a{color:var(--ink);text-decoration-color:var(--acc)}
 </style>
 <header>
   <p class="meta">Explainer · 7 December 2026, rewritten 9 December · Sources: <a href="https://github.com/byte-oasis/vault-database-poc">vault-database-poc</a>, the Spring Cloud Vault 5.1.0 and Spring Vault 4.1.2 source, and what DEV showed</p>
   <h1>How a Spring Boot app keeps its database password in step with Vault</h1>
-  <p class="mute">For engineers moving an app's PostgreSQL credentials into a HashiCorp Vault static role. Only the app, Vault and the database are covered here; how the app is built and deployed is left out.</p>
+  <p class="lede">For engineers moving an app's PostgreSQL credentials into a HashiCorp Vault static role. Only the app, Vault and the database are covered here; how the app is built and deployed is left out.</p>
+  <div class="core" role="note"><small>CORE IDEA</small><p>The app <mark>asks Vault</mark> for the database password, and asks again whenever Vault changes it.</p></div>
+  <figure class="heroanim">
+    <svg id="hero" viewBox="0 0 400 250" role="img" aria-label="Looping animation: the app asks Vault for the password, connects to PostgreSQL, Vault rotates the password, and the app asks again">
+      <g class="hn" data-n="A"><rect class="nd" x="6" y="116" width="150" height="84" rx="10"/><text x="81" y="150" text-anchor="middle" class="tt" style="font-size:14px">Spring Boot app</text><text x="81" y="174" text-anchor="middle" class="ts" id="hA">holds: —</text></g>
+      <g class="hn" data-n="V"><rect class="nd" x="236" y="10" width="154" height="88" rx="10"/>
+        <circle cx="278" cy="54" r="19" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M278 40v8M292 54h-8M278 68v-8M264 54h8" stroke="currentColor" stroke-width="1.5"/>
+        <circle class="ring" id="hring" cx="278" cy="54" r="28"/>
+        <text x="344" y="48" text-anchor="middle" class="tt">Vault</text><text x="344" y="70" text-anchor="middle" class="ts" id="hV">password v1</text></g>
+      <g class="hn" data-n="D"><path class="nd" d="M262 160v60a53 11 0 0 0 106 0v-60"/><ellipse class="nd" cx="315" cy="160" rx="53" ry="11"/>
+        <text x="315" y="196" text-anchor="middle" class="tt">PostgreSQL</text><text x="315" y="216" text-anchor="middle" class="ts" id="hD">password v1</text></g>
+      <path class="htrail" id="htrail" d=""/>
+      <g id="hpk" opacity="0"><rect id="hpkr" x="0" y="-12" height="24" rx="12"/><text id="hpkt" x="0" y="4.5" text-anchor="middle"></text></g>
+    </svg>
+    <figcaption><span id="hcap" aria-live="polite"></span><button type="button" id="hpause">Pause</button></figcaption>
+  </figure>
 </header>
-<div class="tldr" role="note"><small>Core idea</small><p>The app <mark>asks Vault</mark> for the database password, and asks again whenever Vault changes it.</p></div>
 <nav class="toc" aria-label="Sections">
   <a href="#shift">The big shift</a><a href="#picture">Picture it</a><a href="#remember">Three things to remember</a><a href="#loop">Old vs new</a><a href="#code">Under the hood</a><a href="#use">Switch it on</a><a href="#words">Words you need</a><a href="#watch">Watch out</a><a href="#check">Check yourself</a><a href="#mine">My explanation</a><a href="#gaps">Open gaps</a>
 </nav>
@@ -80,7 +113,7 @@ nav.toc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;padding:0 0 18px
 .scenes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin:0 0 20px}
 .scene{background:var(--plane);padding:10px 10px 4px;margin:0}.scene svg{width:100%;height:auto;display:block;color:var(--ink)}
 .scene figcaption{font-size:14px;color:var(--mute);padding:6px 4px}
-.scene text{font:13px "Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.scene text{font:13px Inter,system-ui,sans-serif;fill:var(--ink)}
 table.map{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}
 table.map th,table.map td{text-align:start;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
 table.map th{font-size:13px;color:var(--mute);font-weight:500}
@@ -113,7 +146,7 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
         <text x="245" y="88" text-anchor="middle" font-weight="700">Vault</text>
         <rect x="20" y="40" width="130" height="56" rx="4" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><text x="85" y="73" text-anchor="middle" font-weight="700">Spring Boot app</text>
         <path d="M150 58h36" stroke="var(--ink)" stroke-width="1.5"/><path d="M188 58l-8-5v10z" fill="var(--ink)"/><text x="168" y="50" text-anchor="middle" style="font-size:11px">ask</text>
-        <rect x="150" y="72" width="34" height="16" fill="var(--hi)" stroke="#151515"/><text x="167" y="84" text-anchor="middle" style="fill:#151515;font-size:11px;font-weight:700">pw</text>
+        <rect x="150" y="72" width="34" height="16" fill="var(--hi)" stroke="var(--hiink)"/><text x="167" y="84" text-anchor="middle" style="fill:var(--hiink);font-size:11px;font-weight:700">pw</text>
         <path d="M190 160v38a40 9 0 0 0 80 0v-38" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><ellipse cx="230" cy="160" rx="40" ry="9" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
         <text x="230" y="192" text-anchor="middle">PostgreSQL</text>
         <path d="M262 98a46 46 0 0 1 0 52" fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="4 3"/><path d="M262 152l-3-9 8 3z" fill="var(--mute)"/>
@@ -141,20 +174,20 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
 </section>
 
 <style>
-.card{border:1.5px solid var(--line);padding:18px 18px 8px;margin:0 0 16px}
-.tag{display:inline-block;font-size:13px;padding:2px 8px;margin-bottom:8px;border:1px solid var(--ink)}.tag.rev{background:var(--ink);color:var(--bg)}
+.card{border:1px solid var(--line);border-radius:12px;padding:20px 20px 10px;margin:0 0 18px}
+.tag{display:inline-block;font-size:12px;letter-spacing:.04em;font-weight:600;padding:3px 10px;margin-bottom:10px;border:1.5px solid var(--acc);color:var(--acc);border-radius:12px}.tag.rev{background:var(--warn);border-color:var(--warn);color:var(--bg)}
 .seg{display:inline-flex;flex-wrap:wrap;border:1.5px solid var(--ink)}.seg button{border:0;border-radius:0;min-height:40px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .stage{max-width:520px;margin:10px auto 4px;background:var(--plane);padding:6px}
 #rel{width:100%;height:auto;display:block;color:var(--ink)}
-#rel text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+#rel text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
 #rel .tt{font-size:15px;font-weight:700}#rel .ts{font-size:13px;fill:var(--mute)}
 #rel .nd{fill:var(--bg);stroke:var(--ink);stroke-width:1.5;transition:fill .3s}
-#rel .node.hot .nd{fill:var(--hi)}#rel .node.hot text{fill:#151515}
+#rel .node.hot .nd{fill:var(--hi)}#rel .node.hot text{fill:var(--hiink)}
 #rel .slot{fill:var(--plane2);stroke:var(--ink);stroke-width:1}#rel .slot.on{fill:var(--bg)}#rel .slot.new{fill:var(--hi)}
-#rel .sv{font-size:12px;font-weight:700}#rel .slot.new+text{fill:#151515}
+#rel .sv{font-size:12px;font-weight:700}#rel .slot.new+text{fill:var(--hiink)}
 #rel .trail{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 4;opacity:.5}
-#pktr{fill:var(--hi);stroke:#151515;stroke-width:1.2}#pkt.deny #pktr{fill:var(--warn);stroke:var(--warn)}
-#pktt{font-size:13px;font-weight:700;fill:#151515!important}#pkt.deny #pktt{fill:#fff!important}
+#pktr{fill:var(--hi);stroke:var(--hiink);stroke-width:1.2}#pkt.deny #pktr{fill:var(--warn);stroke:var(--warn)}
+#pktt{font-size:13px;font-weight:700;fill:var(--hiink)!important}#pkt.deny #pktt{fill:#fff!important}
 .dots{display:flex;gap:5px;justify-content:center;margin:0 0 10px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--plane2)}.dots i.on{background:var(--ink)}
 .resp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:10px 0 14px}
 .resp div{background:var(--plane);padding:10px 12px}.resp b{display:block;font-size:14px;margin-bottom:6px}
@@ -230,6 +263,36 @@ username        app_user
       </ol></div>
     </div>
     <p>The pool itself is never touched: Hikari asks for each new connection, and open connections finish their life normally.</p>
+    <style>
+    .sim{border:1.5px solid var(--acc);border-radius:10px;padding:14px;margin:8px 0 16px}
+    .sim h4{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;font-size:20px;margin:0 0 4px}
+    .sw{display:inline-flex;align-items:center;gap:8px;font-size:15px;min-height:44px;cursor:pointer}
+    .sw input{width:20px;height:20px;accent-color:var(--acc)}
+    .simgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0 10px}
+    .sbox{background:var(--plane);border-radius:8px;padding:10px 12px}
+    .sbox b{display:block;font-size:12px;letter-spacing:.05em;color:var(--mute);font-weight:600}
+    .big{font-family:"Libre Caslon Text",Georgia,serif;font-size:34px;line-height:1.1;margin:2px 0 6px;transition:color .3s}
+    .big.stale{color:var(--warn)}.big.fresh{color:var(--acc)}
+    .bar{height:8px;background:var(--plane2);border-radius:4px;overflow:hidden;margin:4px 0 6px}.bar i{display:block;height:100%;background:var(--acc);transition:width .5s linear}
+    .slots{display:flex;gap:6px;margin:4px 0 6px}.slots span{flex:1;min-width:0;height:34px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;background:var(--plane2);color:var(--mute)}
+    .slots span.ok{background:var(--hi);color:var(--hiink)}.slots span.bad{background:var(--warn);color:var(--bg)}.slots span.new{animation:pop .4s}
+    .slog{list-style:none;padding:0;margin:0;font:13.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;min-height:150px}
+    .slog li{padding:4px 8px;border-left:3px solid var(--line);margin-bottom:3px;animation:pop .35s}
+    .slog li.rot{border-color:var(--ink)}.slog li.read{border-color:var(--acc)}.slog li.ok{border-color:var(--acc);color:var(--acc)}.slog li.bad{border-color:var(--warn);color:var(--warn)}
+    @media(max-width:600px){.simgrid{grid-template-columns:minmax(0,1fr)}}
+    </style>
+    <div class="sim" id="sim">
+      <h4>Try it: a live rotation</h4>
+      <p class="small mute">Vault rotates every 12 simulated seconds; the app opens a new connection every 3. One tick is one simulated second.</p>
+      <div class="ctrl"><button type="button" id="simplay">Pause</button><button type="button" id="simforce">Force a rotation</button><label class="sw"><input type="checkbox" id="simon" checked> Starter on</label></div>
+      <div class="simgrid">
+        <div class="sbox"><b>VAULT</b><div class="big" id="sV">v1</div><div class="bar"><i id="sTtl" style="width:100%"></i></div><span class="small" id="sTtlT"></span></div>
+        <div class="sbox"><b>APP HOLDS</b><div class="big fresh" id="sA">v1</div><span class="small" id="sNext"></span></div>
+        <div class="sbox"><b>NEW CONNECTIONS</b><div class="slots" id="sPool"></div><span class="small" id="sStat"></span></div>
+      </div>
+      <ol class="slog" id="sLog" aria-live="polite"></ol>
+    </div>
+
   </div>
   <div class="call"><b>Core idea</b>The app asks Vault for the password, and the starter makes sure it asks again at the right two moments.</div>
 </section>
@@ -244,6 +307,36 @@ username        app_user
 </style>
 <section id="loop">
   <h2>Old vs new: the same rotation, handled both ways</h2>
+  <style>
+  .tline{background:var(--plane);border-radius:10px;padding:10px 10px 12px;margin:0 0 20px}
+  .tline svg{width:100%;max-width:620px;height:auto;display:block;margin:0 auto}
+  .tline text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
+  .tline .lab{font-size:14px;font-weight:600}.tline .ax{font-size:12px;fill:var(--mute)}
+  .tline .lane{stroke:var(--line);stroke-width:2}
+  .tline .ev{opacity:0;transition:opacity .25s}.tline .ev.on{opacity:1}
+  .tline .ok{fill:var(--acc)}.tline .bad{fill:var(--warn)}
+  .tline .sum{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:8px;font-size:15px}
+  .tline .sum div{background:var(--bg);border-radius:8px;padding:8px 10px;opacity:.25;transition:opacity .4s}.tline .sum div.on{opacity:1}
+  .tline .sum strong{font-family:"Libre Caslon Text",Georgia,serif;font-size:26px;font-weight:400;display:block}
+  @media(max-width:600px){.tline .sum{grid-template-columns:minmax(0,1fr)}}
+  </style>
+  <figure class="tline" style="margin:0 0 20px">
+    <svg id="tl" viewBox="0 0 400 230" role="img" aria-label="Animated timeline over 60 seconds: Vault rotates at 20 seconds. Without the starter, every new connection after that fails. With the starter, one connection is retried and the rest succeed.">
+      <text x="156" y="16" text-anchor="middle" class="ax">Vault rotates</text>
+      <line x1="156" y1="22" x2="156" y2="186" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <text x="40" y="44" class="lab">Spring Cloud Vault alone</text>
+      <line x1="40" y1="70" x2="390" y2="70" class="lane"/>
+      <text x="40" y="128" class="lab">With the starter</text>
+      <line x1="40" y1="154" x2="390" y2="154" class="lane"/>
+      <g id="tlA"></g><g id="tlB"></g>
+      <g id="tlRead" class="ev"><path d="M168 146l6 8-6 8-6-8z" fill="var(--acc)"/><text x="176" y="180" class="ax">re-read</text></g>
+      <line id="tlHead" x1="40" y1="24" x2="40" y2="190" stroke="var(--ink)" stroke-width="1.5"/>
+      <text x="40" y="208" text-anchor="middle" class="ax">0 s</text><text x="156" y="208" text-anchor="middle" class="ax">20 s</text><text x="273" y="208" text-anchor="middle" class="ax">40 s</text><text x="388" y="208" text-anchor="end" class="ax">60 s</text>
+      <text x="40" y="226" class="ax">Each dot is a new connection the app opens</text>
+    </svg>
+    <div class="sum"><div id="tsA"><strong>10 refused</strong>Every new connection after the rotation fails until a restart.</div><div id="tsB"><strong>0 refused</strong>One connection is retried; everything after the re-read just works.</div></div>
+    <div class="ctrl" style="margin:10px 0 0"><button type="button" id="tlplay">Replay</button></div>
+  </figure>
   <div class="flow"><h3>Spring Cloud Vault alone</h3><ol>
     <li>Read password at startup</li><li>Open connections</li><li>Vault rotates</li><li>Nothing re-reads</li><li class="bad">New connections fail: 28P01</li><li class="bad">Restart the app</li>
   </ol></div>
@@ -262,26 +355,29 @@ username        app_user
 .tree .alt{border:1.5px dashed var(--line);padding:10px 12px;font-size:13px;color:var(--mute);line-height:1.4}
 .tree .alt b{color:var(--ink)}
 .tree .down{font-size:13px;color:var(--warn);font-weight:700;padding:0 0 6px 14px}
-.tree .end{background:var(--warn);color:var(--bg);padding:12px 14px;font-weight:700}
+.tree .end{background:var(--warn);color:var(--bg);padding:12px 14px;font-weight:700;border-radius:8px}
 .tree .end span{display:block;font-weight:400;font-size:14px;margin-top:4px}
 .tree .start{background:var(--ink);color:var(--bg);padding:10px 12px;font-size:14px;margin-bottom:8px}
+.tree.anim .start,.tree.anim .row,.tree.anim .end{opacity:.2;transform:translateY(8px);transition:opacity .45s,transform .45s}
+.tree.anim .lit{opacity:1;transform:none}.tree.anim .end.lit{animation:pulse 1.6s 2}
+.tree .row .q b::after{content:"";}
 @media(max-width:600px){.tree .row{grid-template-columns:minmax(0,1fr)}}
 .wire{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px;font-size:14px}
 .wire div{background:var(--plane);padding:10px 12px;line-height:1.35;position:relative}
 .wire b{display:block;font-size:15px}.wire i{font-style:normal;color:var(--mute);font-size:13px;display:block}
-.wire .y{background:var(--hi);color:var(--hiink)}.wire .y i{color:#3a3a35}
+.wire .y{background:var(--hi);color:var(--hiink)}.wire .y i{color:var(--hiink)}
 .wire .a{grid-column:span 3;text-align:center;font-weight:700;background:none;padding:0;color:var(--mute)}
 @media(max-width:600px){.wire{grid-template-columns:minmax(0,1fr)}.wire .a{grid-column:auto}}
-.tour{border:1.5px solid var(--ink);margin:10px 0 16px}
-.tour .th{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:10px 12px;background:var(--ink);color:var(--bg);font-size:14px}
-.tour .th b{font:600 14px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
-.tour .th a{color:var(--hi)}
-.tour pre{margin:0;background:var(--plane);font-size:13px;line-height:1.55;padding:12px 0}
+.tour{border-radius:12px;overflow:hidden;margin:10px 0 18px;background:var(--code)}
+.tour .th{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:10px 14px;background:#0b1417;color:#9fb3b5;font-size:13px;border-bottom:1px solid #1e2e33}
+.tour .th b{font:600 14px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;color:#e6f2f2}
+.tour .th a{color:#7fd6dc}
+.tour pre{margin:0;background:var(--code);color:var(--codeink);font-size:13px;line-height:1.6;padding:14px 0}
 .tour pre span{display:block;padding:0 12px;white-space:pre;width:max-content;min-width:100%}
-.tour pre span.hl{background:var(--hi);color:var(--hiink)}
-.tour .tn{padding:12px 14px 4px;font-size:16px;margin:0;min-height:96px}
-.tour .ctrl{padding:0 12px 4px}
-.tour .td{display:flex;gap:5px;padding:0 12px 12px}.tour .td i{width:8px;height:8px;border-radius:50%;background:var(--plane2)}.tour .td i.on{background:var(--ink)}
+.tour pre span.hl{background:#14474d;color:#ffffff;box-shadow:inset 3px 0 0 #5cc2c9}
+.tour .tn{padding:14px 16px 4px;font-size:16px;margin:0;min-height:96px;background:var(--bg);color:var(--ink)}
+.tour .ctrl{padding:0 14px 4px;margin:0;background:var(--bg)}
+.tour .td{display:flex;gap:5px;padding:8px 14px 14px;background:var(--bg)}.tour .td i{width:8px;height:8px;border-radius:50%;background:var(--plane2)}.tour .td i.on{background:var(--ink)}
 </style>
 <section id="code">
   <h2>Under the hood: the code</h2>
@@ -328,7 +424,7 @@ username        app_user
 .kv>*{padding:8px 0;border-bottom:1px solid var(--line)}
 @media(max-width:600px){.kv{grid-template-columns:minmax(0,1fr)}.kv span{border-bottom-width:2px;padding-top:0}.kv code{border:0}}
 .chk{list-style:none;padding:0;margin:8px 0}.chk li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
-.chk input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:#151515}.chk label{cursor:pointer}
+.chk input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--acc)}.chk label{cursor:pointer}
 </style>
 <section id="use">
   <h2>Switch it on in an application</h2>
@@ -398,7 +494,7 @@ details ul{margin:10px 0 0;padding-left:20px}
 <style>
 .q{border:1.5px solid var(--line);padding:16px 18px;margin:0 0 14px}
 .q label{display:block;font-weight:700;margin-bottom:8px}
-textarea{width:100%;min-height:96px;font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;padding:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px}
+textarea{width:100%;min-height:96px;font:16px/1.5 Inter,system-ui,sans-serif;padding:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px}
 .ans{display:none;background:var(--plane);padding:12px 14px;margin-top:10px}.ans.show{display:block}
 .err{color:var(--warn);font-size:14px;min-height:20px;margin:6px 0 0}
 .empty{border:1.5px dashed var(--line);padding:18px;color:var(--mute);min-height:80px}
@@ -671,6 +767,111 @@ Object.keys(TOURS).forEach(id=>{
 });
 }
 </script>
+<script>
+{
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const whenVisible=(el,fn)=>{if(!('IntersectionObserver' in window)){fn(true);return;}const io=new IntersectionObserver(es=>es.forEach(e=>fn(e.isIntersecting)),{threshold:.35});io.observe(el);};
+
+/* ---------- Hero loop ---------- */
+{
+const E={AV:[[156,140],[236,72]],VA:[[236,88],[182,160]],AD:[[156,182],[262,190]],VD:[[315,98],[315,148]]};
+const PH=[
+ ['AV','ask','The app asks Vault for the database password.',{a:'—',v:'v1',d:'v1',hot:'V'}],
+ ['VA','v1 + ttl','Vault answers: password v1, and how long until it changes (ttl).',{a:'v1',v:'v1',d:'v1',hot:'A'}],
+ ['AD','connect v1','The app connects to PostgreSQL with v1.',{a:'v1',v:'v1',d:'v1',hot:'D'}],
+ ['VD','rotate','The ttl runs out: Vault changes the password to v2. Nobody is told.',{a:'v1',v:'v2',d:'v2',hot:'D',rot:true}],
+ ['AV','ask again','2 seconds later, the app asks Vault again.',{a:'v1',v:'v2',d:'v2',hot:'V'}],
+ ['VA','v2 + ttl','Vault answers with v2.',{a:'v2',v:'v2',d:'v2',hot:'A'}],
+ ['AD','connect v2','New connections use v2. No restart, no refusal.',{a:'v2',v:'v2',d:'v2',hot:'D'}]
+];
+const pk=document.getElementById('hpk'),pr=document.getElementById('hpkr'),pt=document.getElementById('hpkt'),tr=document.getElementById('htrail'),cap=document.getElementById('hcap'),btn=document.getElementById('hpause'),ring=document.getElementById('hring');
+let i=-1,timer=0,raf=0,run=!still,visible=true;
+function show(k){
+ const [e,lab,c,s]=PH[k];cap.textContent=c;
+ document.getElementById('hA').textContent='holds: '+s.a;document.getElementById('hV').textContent='password '+s.v;document.getElementById('hD').textContent='password '+s.d;
+ document.querySelectorAll('#hero .hn').forEach(g=>g.classList.toggle('hot',g.dataset.n===s.hot));
+ ring.classList.remove('on');if(s.rot){void ring.getBoundingClientRect();ring.classList.add('on');}
+ pk.classList.toggle('rot',!!s.rot);pt.textContent=lab;const w=Math.max(48,pt.getComputedTextLength()+24);pr.setAttribute('x',-w/2);pr.setAttribute('width',w);
+ const [A,B]=E[e];tr.setAttribute('d','M'+A[0]+' '+A[1]+'L'+B[0]+' '+B[1]);pk.setAttribute('opacity','1');
+ const cx=x=>Math.min(400-w/2-2,Math.max(w/2+2,x));cancelAnimationFrame(raf);
+ if(still){pk.setAttribute('transform','translate('+cx(B[0])+' '+B[1]+')');return;}
+ const t0=performance.now(),f=t=>{let q=Math.min(1,(t-t0)/1000);q=q<.5?2*q*q:1-Math.pow(-2*q+2,2)/2;pk.setAttribute('transform','translate('+cx(A[0]+(B[0]-A[0])*q)+' '+(A[1]+(B[1]-A[1])*q)+')');if(q<1)raf=requestAnimationFrame(f);};
+ raf=requestAnimationFrame(f);
+}
+const step=()=>{i=(i+1)%PH.length;show(i);};
+const sync=()=>{clearInterval(timer);timer=0;if(run&&visible){timer=setInterval(step,2300);}btn.textContent=run?'Pause':'Play';};
+btn.addEventListener('click',()=>{run=!run;if(run)step();sync();});
+step();sync();
+whenVisible(document.getElementById('hero'),v=>{visible=v;sync();});
+}
+
+/* ---------- Decision tree ---------- */
+{
+const tree=document.querySelector('#code .tree');
+if(tree){
+ const parts=[tree.querySelector('.start'),...tree.querySelectorAll('.row'),tree.querySelector('.end')];
+ const b=document.createElement('button');b.type='button';b.textContent='Play the decision';
+ const wrap=document.createElement('div');wrap.className='ctrl';wrap.appendChild(b);tree.parentNode.insertBefore(wrap,tree);
+ let t=[];
+ const play=()=>{t.forEach(clearTimeout);t=[];tree.classList.add('anim');parts.forEach(p=>p.classList.remove('lit'));
+  parts.forEach((p,k)=>t.push(setTimeout(()=>p.classList.add('lit'),still?0:300+k*800)));};
+ b.addEventListener('click',play);
+ let done=false;whenVisible(tree,v=>{if(v&&!done){done=true;play();}});
+}
+}
+
+/* ---------- Timeline ---------- */
+{
+const X=s=>40+s*350/60, EV=[];for(let s=4;s<=56;s+=4)EV.push(s);
+const A=document.getElementById('tlA'),B=document.getElementById('tlB'),head=document.getElementById('tlHead');
+A.innerHTML=EV.map(s=>s<20?'<circle class="ev ok" data-s="'+s+'" cx="'+X(s)+'" cy="70" r="6"/>':
+ '<g class="ev" data-s="'+s+'"><circle class="bad" cx="'+X(s)+'" cy="70" r="6"/><path d="M'+(X(s)-3)+' 67l6 6M'+(X(s)+3)+' 67l-6 6" stroke="#fff" stroke-width="1.6"/></g>').join('');
+B.innerHTML=EV.map(s=>s===20?'<g class="ev" data-s="20"><circle cx="'+X(s)+'" cy="154" r="9" fill="none" stroke="var(--warn)" stroke-width="2"/><circle class="ok" cx="'+X(s)+'" cy="154" r="5"/><text x="'+(X(s)-14)+'" y="180" text-anchor="end" class="ax">retried</text></g>':
+ '<circle class="ev ok" data-s="'+s+'" cx="'+X(s)+'" cy="154" r="6"/>').join('');
+const evs=[...document.querySelectorAll('#tl .ev')],read=document.getElementById('tlRead'),sA=document.getElementById('tsA'),sB=document.getElementById('tsB');
+let raf=0;
+const at=sec=>{head.setAttribute('x1',X(sec));head.setAttribute('x2',X(sec));
+ evs.forEach(e=>e.classList.toggle('on',+(e.dataset.s||22)<=sec));read.classList.toggle('on',sec>=22);
+ sA.classList.toggle('on',sec>=60);sB.classList.toggle('on',sec>=60);};
+read.dataset.s='22';
+const play=()=>{cancelAnimationFrame(raf);if(still){at(60);return;}const t0=performance.now(),f=t=>{const sec=Math.min(60,(t-t0)/150);at(sec);if(sec<60)raf=requestAnimationFrame(f);};raf=requestAnimationFrame(f);};
+document.getElementById('tlplay').addEventListener('click',play);
+at(0);let done=false;whenVisible(document.getElementById('tl'),v=>{if(v&&!done){done=true;play();}});
+}
+
+/* ---------- Live simulator ---------- */
+{
+const PERIOD=12,AFTER=2,EVERY=3,MINRE=3;
+const $=id=>document.getElementById(id);
+let S,timer=0,run=true,visible=false;
+const reset=()=>{S={t:0,v:1,ttl:PERIOD,a:1,next:PERIOD+AFTER,last:0,on:true,pool:[1,1,1,1],idx:0,refused:0,log:[]};
+ S.on=$('simon').checked;if(!S.on)S.next=Infinity;};
+const log=(m,c)=>{S.log.unshift(['t='+String(S.t).padStart(2,' ')+'s  '+m,c]);S.log=S.log.slice(0,6);};
+const rotate=forced=>{S.v++;S.ttl=PERIOD;log((forced?'Forced rotation':'Vault rotates')+' → v'+S.v,'rot');};
+const read=why=>{S.a=S.v;S.last=S.t;S.next=S.t+S.ttl+AFTER;log(why+': app now holds v'+S.a,'read');};
+const connect=()=>{let r;
+ if(S.a===S.v){r='ok';log('New connection with v'+S.a+': OK','ok');}
+ else if(S.on&&S.t-S.last>=MINRE){log('New connection with v'+S.a+': refused (28P01)','bad');read('Re-read after refusal');log('Retry with v'+S.a+': OK','ok');r='ok';}
+ else{S.refused++;r='bad';log('New connection with v'+S.a+': refused (28P01)'+(S.on?'':', nothing re-reads'),'bad');}
+ S.pool[S.idx]=r==='ok'?S.a:'x';S.lastSlot=S.idx;S.idx=(S.idx+1)%4;};
+const tick=()=>{S.t++;S.ttl--;if(S.ttl<=0)rotate(false);if(S.on&&S.t>=S.next)read('Scheduled re-read (ttl + 2 s)');if(S.t%EVERY===0)connect();draw();};
+const draw=()=>{
+ $('sV').textContent='v'+S.v;$('sTtl').style.width=(S.ttl/PERIOD*100)+'%';$('sTtlT').textContent='next rotation in '+S.ttl+' s';
+ const A=$('sA');A.textContent='v'+S.a;A.className='big '+(S.a===S.v?'fresh':'stale');
+ $('sNext').textContent=S.on?('next re-read in '+Math.max(0,S.next-S.t)+' s'):'starter off: never re-reads';
+ $('sPool').innerHTML=S.pool.map((p,k)=>'<span class="'+(p==='x'?'bad':(p===S.v?'ok':''))+(k===S.lastSlot?' new':'')+'">'+(p==='x'?'✕':'v'+p)+'</span>').join('');
+ $('sStat').textContent=S.refused+' refused that stayed refused';
+ $('sLog').innerHTML=S.log.map(([m,c])=>'<li class="'+c+'">'+m.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</li>').join('');};
+const sync=()=>{clearInterval(timer);timer=0;if(run&&visible)timer=setInterval(tick,still?1000:650);$('simplay').textContent=run?'Pause':'Play';};
+$('simplay').addEventListener('click',()=>{run=!run;sync();});
+$('simforce').addEventListener('click',()=>{rotate(true);draw();});
+$('simon').addEventListener('change',e=>{S.on=e.target.checked;S.next=S.on?S.t+1:Infinity;log(S.on?'Starter switched on':'Starter switched off',S.on?'read':'bad');draw();});
+reset();log('Startup: app reads v1, ttl 12 s','read');draw();
+whenVisible($('sim'),v=>{visible=v;sync();});
+}
+}
+</script>
+
 
 </body>
 </html>
