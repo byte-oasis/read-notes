@@ -47,7 +47,7 @@ nav.toc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;padding:0 0 18px
 nav.toc a{color:var(--ink)}
 </style>
 <header>
-  <p class="meta">Explainer · 7 December 2026, updated 9 December with the detailed design · Source: internal deployment-flow plan and design (not linked; names, URLs and IDs replaced with placeholders)</p>
+  <p class="meta">Explainer · 7 December 2026, updated 9 December with the detailed design and a fix found in DEV · Source: internal deployment-flow plan and design (not linked; names, URLs and IDs replaced with placeholders)</p>
   <h1>How a Spring Boot app gets its database password from Vault at deploy time</h1>
   <p class="mute">A plan for engineers moving one app's database credentials from YAML into HashiCorp Vault, using Jenkins, AAP (Ansible Automation Platform) and Spring Cloud Vault. Includes the gaps found when the plan was reviewed.</p>
 </header>
@@ -234,10 +234,13 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
   </div>
 
   <div class="card">
-    <span class="tag rev">Still to build in the app</span>
+    <span class="tag rev">Found in DEV: fix in the app</span>
     <h3>3. Rotation happens without the app, so the app must catch up.</h3>
-    <p>Vault changes the password with its own database account, whether or not the app is running. Spring Cloud Vault can re-read the new value, but the Hikari pool keeps the old one, so new connections start failing after the first rotation.</p>
-    <p>Add a listener that pushes new credentials into Hikari, one retry on an authentication failure, and a short <code>max-lifetime</code>.</p>
+    <p>Spring Cloud Vault reads static-role credentials once, at startup. They carry no renewable lease, so its refresh settings never read them again, and Hikari keeps the old password. That is what DEV showed: after a rotation, new connections failed with <code>28P01</code>.</p>
+    <div class="flow"><ol>
+      <li class="bad">Vault rotates the password</li><li>Gap: a failed connect re-reads Vault and retries once</li><li class="chg">ttl + 5 s: refresher re-reads static-creds</li><li>Hikari gets the new password; old connections retire</li>
+    </ol></div>
+    <p>The fix is app code: a refresher that re-reads 5 seconds after the <code>ttl</code> Vault returns (the time to the next rotation), plus one retry on an authentication failure.</p>
   </div>
   <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login, and that login has to stay usable for as long as the app might restart or re-read.</div>
 </section>
@@ -256,7 +259,7 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
     <li>Write password into YAML</li><li>Build JAR</li><li>Deploy to hosts</li><li class="bad">Start with nohup (no supervisor)</li><li>Connect</li><li class="bad">Rotate = edit every host, restart</li>
   </ol></div>
   <div class="flow"><h3>New (highlighted steps are new)</h3><ol>
-    <li>Build JAR, no secrets</li><li class="chg">AAP mints a Secret ID per host</li><li class="chg">Ansible places the protected file</li><li class="chg">systemd starts start.sh, which execs Java</li><li class="chg">Log in, get a token</li><li class="chg">Read the current password</li><li>Connect</li><li class="chg">Health check, then revoke the old Secret ID</li><li class="chg">Vault rotates; app re-reads and refreshes the pool</li>
+    <li>Build JAR, no secrets</li><li class="chg">AAP mints a Secret ID per host</li><li class="chg">Ansible places the protected file</li><li class="chg">systemd starts start.sh, which execs Java</li><li class="chg">Log in, get a token</li><li class="chg">Read the current password</li><li>Connect</li><li class="chg">Health check, then revoke the old Secret ID</li><li class="chg">Vault rotates; the app's refresher re-reads and updates the pool</li>
   </ol></div>
   <p class="small mute">The last step is only safe once the pool-refresh fix from point 3 is in place.</p>
   <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login: every yellow step exists only because the password is no longer written down.</div>
@@ -365,7 +368,7 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
     <code>session.lifecycle.enabled=true</code><span>Keeps the periodic token renewed</span>
     <code>hikari.max-lifetime=20m</code><span>Shorter than the rotation period</span>
   </div>
-  <p class="small mute">Prefix: <code>spring.cloud.vault.</code> (the last one is <code>spring.datasource.</code>). The pool-refresh listener and retry still go in the app code.</p>
+  <p class="small mute">Prefix: <code>spring.cloud.vault.</code> (the last one is <code>spring.datasource.</code>). None of these makes Spring re-read a static role after rotation: that needs the refresher and retry in the app code.</p>
 
   <h3 class="dh">7. Before UAT: prove it in DEV</h3>
   <ul class="chk" id="chk"></ul>
@@ -393,7 +396,7 @@ details ul{margin:10px 0 0;padding-left:20px}
 <section id="watch">
   <h2>Watch out</h2>
   <div class="box">
-    <p>Neither the plan nor the design has run against AAP, Vault or a real host yet, so the live integration is unproven.</p>
+    <p>DEV onboarding worked, but with only the Spring Cloud Vault dependencies the app never picked up a rotated password; the refresher fix hasn't been tested yet.</p>
     <p style="margin:0">Binding a Secret ID to the host IP fails if Vault sees a different address (NAT or a proxy); check it per host in DEV.</p>
   </div>
   <details>
