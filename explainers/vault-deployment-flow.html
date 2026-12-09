@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vault deployment flow, explained</title>
+<title>App, Vault and database</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: an engineer's field note: plain, exact, a little dry.
-   IDEA: an architect's monograph of a deployment: one exact drawing per idea, generous margins.
-   PICTURE: the same release drawn twice: one password copied everywhere vs. a login minted per host.
-   COLOUR and TYPE: white, black, concrete planes; safety yellow marks only what is new; Hanken Grotesk throughout.
-   LAYOUT: one 70ch column with figures that break wider; core idea repeats at the end of every section. */
+   IDEA: an architect's monograph of three parties: the app, Vault and the database, one exact drawing per idea.
+   PICTURE: the same rotation seen twice: a password written down once vs. a password asked for again.
+   COLOUR and TYPE: white, black, concrete planes; safety yellow marks only what is new; red only for a refusal.
+   LAYOUT: one 70ch column with figures that break wider; the core idea repeats at the end of every section. */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#151515,#ecebe7);--mute:light-dark(#55554f,#a9a8a1);
 --plane:light-dark(#ecece8,#262624);--plane2:light-dark(#d8d8d4,#33332f);--line:light-dark(#c9c9c3,#3c3c38);
 --hi:#ffe600;--hiink:#151515;--warn:light-dark(#8a1c1c,#ff9b8f)}
@@ -25,12 +25,16 @@ h2{font-size:28px;line-height:1.15;font-weight:500;margin:0 0 16px;text-wrap:bal
 h3{font-size:19px;font-weight:700;margin:0 0 6px}
 p{margin:0 0 14px}section{padding:44px 0 8px;border-top:1px solid var(--line)}
 code{font:15px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--plane);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+pre{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--plane);padding:12px 14px;overflow-x:auto;margin:0 0 14px}
+pre code{background:none;padding:0;font-size:inherit}
 .mute{color:var(--mute)}.small{font-size:14px}
 .call{margin:22px 0 8px;padding:14px 16px;background:var(--plane);border-left:6px solid var(--hi)}
 .call b{display:block;font-size:13px;color:var(--mute);font-weight:500;margin-bottom:2px}
 button{font:inherit;font-size:16px;min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:4px;cursor:pointer}
-button:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
-.scroll{overflow-x:auto}html{scroll-padding-top:16px;scroll-behavior:smooth}
+button:focus-visible,textarea:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.stepcap{min-height:52px;font-size:16px;margin:4px 0 10px}
+html{scroll-padding-top:16px;scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -43,17 +47,16 @@ header{padding:48px 0 20px}.meta{font-size:15px;color:var(--mute);margin:0 0 6px
 .tldr small{display:block;font-size:13px;opacity:.75;margin-bottom:6px}
 .tldr p{font-size:clamp(22px,4vw,30px);line-height:1.2;margin:0;font-weight:500;text-wrap:balance}
 .tldr mark{background:var(--hi);color:var(--hiink);padding:0 4px}
-nav.toc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;padding:0 0 18px}
-nav.toc a{color:var(--ink)}
+nav.toc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;padding:0 0 18px}nav.toc a{color:var(--ink)}
 </style>
 <header>
-  <p class="meta">Explainer · 7 December 2026, updated 9 December with the detailed design and a fix found in DEV · Source: internal deployment-flow plan and design (not linked; names, URLs and IDs replaced with placeholders)</p>
-  <h1>How a Spring Boot app gets its database password from Vault at deploy time</h1>
-  <p class="mute">A plan for engineers moving one app's database credentials from YAML into HashiCorp Vault, using Jenkins, AAP (Ansible Automation Platform) and Spring Cloud Vault. Includes the gaps found when the plan was reviewed.</p>
+  <p class="meta">Explainer · 7 December 2026, rewritten 9 December · Source: <a href="https://github.com/byte-oasis/vault-database-poc">vault-database-poc</a> and what DEV showed</p>
+  <h1>How a Spring Boot app keeps its database password in step with Vault</h1>
+  <p class="mute">For engineers moving an app's PostgreSQL credentials into a HashiCorp Vault static role. Only the app, Vault and the database are covered here; how the app is built and deployed is left out.</p>
 </header>
-<div class="tldr" role="note"><small>Core idea</small><p>Deploy time hands each host a <mark>fresh Vault login</mark>; the app trades it for the database password at startup.</p></div>
+<div class="tldr" role="note"><small>Core idea</small><p>The app <mark>asks Vault</mark> for the database password, and asks again whenever Vault changes it.</p></div>
 <nav class="toc" aria-label="Sections">
-  <a href="#shift">The big shift</a><a href="#picture">Picture it</a><a href="#remember">Three things to remember</a><a href="#loop">Old vs new</a><a href="#design">The detailed design</a><a href="#words">Words you need</a><a href="#watch">Watch out</a><a href="#check">Check yourself</a><a href="#mine">My explanation</a><a href="#gaps">Open gaps</a>
+  <a href="#shift">The big shift</a><a href="#picture">Picture it</a><a href="#remember">Three things to remember</a><a href="#loop">Old vs new</a><a href="#use">Switch it on</a><a href="#words">Words you need</a><a href="#watch">Watch out</a><a href="#check">Check yourself</a><a href="#mine">My explanation</a><a href="#gaps">Open gaps</a>
 </nav>
 
 <style>
@@ -65,19 +68,19 @@ nav.toc a{color:var(--ink)}
 <section id="shift">
   <h2>The big shift</h2>
   <div class="shift">
-    <div><b>Old</b>The database password lives in the app's YAML, set once and copied to every host, repo and CI variable.</div>
-    <div class="new"><b>New</b>Each deployment mints a Secret ID per host; Spring trades it for a Vault token, then for the current password.</div>
-    <div><b>Why</b>No file or person holds a lasting password, so a leaked one stops working at Vault's next rotation.</div>
-    <div><b>Sign you're still in the old way</b>Someone on the team can tell you the app's database password, or it shows up in git history.</div>
+    <div><b>Old</b>The database password is written in the app's YAML and stays the same for as long as the app runs.</div>
+    <div class="new"><b>New</b>The app reads the current password from Vault and follows each rotation without restarting.</div>
+    <div><b>Why</b>Vault changes the password on a schedule, so a leaked password soon stops working and no one needs to know it.</div>
+    <div><b>Sign you're still in the old way</b>Restarting the app is how it picks up a new database password.</div>
   </div>
-  <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login, so no file in the build or repo holds the password anymore.</div>
+  <div class="call"><b>Core idea</b>The app asks Vault for the password, so nothing in the app's files holds it anymore.</div>
 </section>
 
 <style>
 .scenes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin:0 0 20px}
-.scene{background:var(--plane);padding:10px 10px 4px}.scene svg{width:100%;height:auto;display:block}
+.scene{background:var(--plane);padding:10px 10px 4px;margin:0}.scene svg{width:100%;height:auto;display:block;color:var(--ink)}
 .scene figcaption{font-size:14px;color:var(--mute);padding:6px 4px}
-.scene text{font:12.5px "Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+.scene text{font:13px "Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
 table.map{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}
 table.map th,table.map td{text-align:start;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
 table.map th{font-size:13px;color:var(--mute);font-weight:500}
@@ -87,162 +90,148 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
 <section id="picture">
   <h2>Picture it</h2>
   <div class="scenes">
-    <figure class="scene" style="margin:0">
-      <svg viewBox="0 0 320 230" role="img" aria-label="Old way: one YAML file with the password is copied into git and onto three servers">
-        <path d="M24 24h92l18 18v92H24z" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
-        <path d="M116 24v18h18" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
-        <text x="34" y="50">application.yml</text>
-        <rect x="34" y="62" width="70" height="5" fill="var(--plane2)"/><rect x="34" y="74" width="56" height="5" fill="var(--plane2)"/>
-        <rect x="32" y="88" width="94" height="20" fill="var(--warn)" opacity=".18"/>
-        <text x="36" y="102">password: s3cret</text>
-        <rect x="34" y="116" width="62" height="5" fill="var(--plane2)"/>
-        <g fill="none" stroke="var(--mute)" stroke-width="1.2" stroke-dasharray="4 3">
-          <path d="M134 70C170 60 190 44 214 40"/><path d="M134 92C176 96 196 110 214 112"/><path d="M134 112C170 150 190 170 214 182"/>
-        </g>
-        <g stroke="var(--ink)" stroke-width="1.5" fill="var(--bg)">
-          <circle cx="232" cy="40" r="5"/><circle cx="262" cy="22" r="5"/><circle cx="262" cy="58" r="5"/>
-          <path d="M237 38l20-12M237 42l20 12" fill="none"/>
-        </g>
-        <text x="274" y="44">git</text>
-        <g stroke="var(--ink)" stroke-width="1.5" fill="var(--bg)">
-          <rect x="218" y="96" width="70" height="14"/><rect x="218" y="112" width="70" height="14"/>
-          <rect x="218" y="166" width="70" height="14"/><rect x="218" y="182" width="70" height="14"/>
-        </g>
-        <g fill="var(--warn)"><circle cx="279" cy="103" r="2.5"/><circle cx="279" cy="119" r="2.5"/><circle cx="279" cy="173" r="2.5"/><circle cx="279" cy="189" r="2.5"/></g>
-        <text x="218" y="144" class="mute">hosts A, B</text><text x="218" y="214">host C, CI…</text>
+    <figure class="scene">
+      <svg viewBox="0 0 320 220" role="img" aria-label="Old: the app reads a fixed password from its YAML file and uses it for the database">
+        <path d="M20 30h100l16 16v84H20z" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><path d="M120 30v16h16" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
+        <text x="30" y="54">application.yml</text>
+        <rect x="28" y="66" width="70" height="5" fill="var(--plane2)"/>
+        <rect x="26" y="80" width="94" height="20" fill="var(--warn)" opacity=".18"/><text x="30" y="94">password: s3cret</text>
+        <rect x="28" y="110" width="56" height="5" fill="var(--plane2)"/>
+        <rect x="160" y="40" width="140" height="56" rx="4" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><text x="230" y="73" text-anchor="middle" font-weight="700">Spring Boot app</text>
+        <path d="M136 70h20" stroke="var(--ink)" stroke-width="1.5"/><path d="M158 70l-8-5v10z" fill="var(--ink)"/>
+        <path d="M190 160v38a40 9 0 0 0 80 0v-38" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><ellipse cx="230" cy="160" rx="40" ry="9" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
+        <text x="230" y="192" text-anchor="middle">PostgreSQL</text>
+        <path d="M230 96v52" stroke="var(--ink)" stroke-width="1.5"/><path d="M230 152l-5-8h10z" fill="var(--ink)"/>
+        <text x="20" y="176" style="fill:var(--warn)">same password</text><text x="20" y="194" style="fill:var(--warn)">for years</text>
       </svg>
-      <figcaption>Old: one password, copied everywhere, unchanged for years.</figcaption>
+      <figcaption>Old: one password, written down, never changes.</figcaption>
     </figure>
-    <figure class="scene" style="margin:0">
-      <svg viewBox="0 0 320 230" role="img" aria-label="New way: the AAP gateway mints a different login for each host from Vault, and Vault rotates the database password">
-        <rect x="118" y="16" width="86" height="72" rx="6" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
-        <circle cx="161" cy="50" r="17" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
-        <path d="M161 37v8M174 50h-8M161 63v-8M148 50h8" stroke="var(--ink)" stroke-width="1.5"/>
-        <text x="144" y="82">Vault</text>
-        <path d="M214 30a40 40 0 0 1 0 44" fill="none" stroke="var(--mute)" stroke-width="1.5"/>
-        <path d="M214 74l-6-2 3 7z" fill="var(--mute)"/>
-        <text x="226" y="56">rotates the</text><text x="226" y="70">DB password</text>
-        <rect x="16" y="30" width="72" height="44" rx="4" fill="var(--plane2)" stroke="var(--ink)" stroke-width="1.5"/>
-        <text x="24" y="50">AAP</text><text x="24" y="64">gateway</text>
-        <path d="M88 52h28" stroke="var(--ink)" stroke-width="1.5"/>
-        <g stroke="var(--ink)" stroke-width="1.5" fill="var(--bg)">
-          <rect x="16" y="160" width="76" height="30"/><rect x="122" y="160" width="76" height="30"/><rect x="228" y="160" width="76" height="30"/>
-        </g>
-        <text x="24" y="206">host A</text><text x="130" y="206">host B</text><text x="236" y="206">host C</text>
-        <g fill="none" stroke="var(--mute)" stroke-width="1.2" stroke-dasharray="4 3">
-          <path d="M52 74V150"/><path d="M60 74C100 110 150 120 160 150"/><path d="M70 74C150 100 250 120 266 150"/>
-        </g>
-        <g stroke="var(--hiink)" stroke-width="1"><rect x="34" y="165" width="40" height="20" fill="var(--hi)"/><rect x="140" y="165" width="40" height="20" fill="var(--hi)"/><rect x="246" y="165" width="40" height="20" fill="var(--hi)"/></g>
-        <g style="fill:#151515"><text x="41" y="179" style="fill:#151515">ID a</text><text x="147" y="179" style="fill:#151515">ID b</text><text x="253" y="179" style="fill:#151515">ID c</text></g>
+    <figure class="scene">
+      <svg viewBox="0 0 320 220" role="img" aria-label="New: the app asks Vault for the password; Vault changes it in the database on a schedule">
+        <rect x="190" y="18" width="110" height="80" rx="8" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
+        <circle cx="245" cy="50" r="16" fill="none" stroke="var(--ink)" stroke-width="1.5"/><path d="M245 38v7M257 50h-7M245 62v-7M233 50h7" stroke="var(--ink)" stroke-width="1.5"/>
+        <text x="245" y="88" text-anchor="middle" font-weight="700">Vault</text>
+        <rect x="20" y="40" width="130" height="56" rx="4" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><text x="85" y="73" text-anchor="middle" font-weight="700">Spring Boot app</text>
+        <path d="M150 58h36" stroke="var(--ink)" stroke-width="1.5"/><path d="M188 58l-8-5v10z" fill="var(--ink)"/><text x="168" y="50" text-anchor="middle" style="font-size:11px">ask</text>
+        <rect x="150" y="72" width="34" height="16" fill="var(--hi)" stroke="#151515"/><text x="167" y="84" text-anchor="middle" style="fill:#151515;font-size:11px;font-weight:700">pw</text>
+        <path d="M190 160v38a40 9 0 0 0 80 0v-38" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><ellipse cx="230" cy="160" rx="40" ry="9" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
+        <text x="230" y="192" text-anchor="middle">PostgreSQL</text>
+        <path d="M262 98a46 46 0 0 1 0 52" fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="4 3"/><path d="M262 152l-3-9 8 3z" fill="var(--mute)"/>
+        <text x="272" y="128" style="font-size:12px;fill:var(--mute)">rotates</text>
+        <path d="M85 96v82h100" fill="none" stroke="var(--ink)" stroke-width="1.5"/><path d="M188 178l-8-5v10z" fill="var(--ink)"/><text x="94" y="170" style="font-size:12px">connect</text>
       </svg>
-      <figcaption>New: each host gets its own Secret ID; nobody keeps the password.</figcaption>
+      <figcaption>New: the password lives in Vault and keeps changing.</figcaption>
     </figure>
   </div>
-  <p>Release day for DEV1. In the old setup, the database password sat in the app's YAML. It was in git history, on every server and in a CI variable, and it hadn't changed in years, because changing it meant editing every host and restarting.</p>
-  <p>In the new flow, Jenkins builds a JAR with no secrets in it. The AAP job holds an <b>issuer token</b> that can do one thing: ask Vault for a Secret ID. It asks once per host, and Ansible drops each answer into a locked file on that host. <code>start.sh</code> hands it to Java. Spring Cloud Vault logs in with the Role ID and Secret ID, gets a token, and reads the current password.</p>
-  <p class="moment">The moment worth remembering: the issuer token can mint logins, but it cannot read a single database row.</p>
-  <p>Then Vault changes the password on its own schedule, and the app has to notice.</p>
-  <div class="scroll"><table class="map">
-    <thead><tr><th>In the story</th><th>In the plan</th></tr></thead>
+  <p>The app starts, logs in to Vault, reads the current password for its database user and opens a pool of connections. At 02:00 Vault changes that password in PostgreSQL, using its own admin account. The open connections carry on: PostgreSQL doesn't drop sessions when a password changes.</p>
+  <p>The trouble comes with the next new connection. In DEV, with only Spring Cloud Vault, the pool still held the startup password, and every new connection failed with <code>28P01</code> until the app was restarted. With the starter, the app re-reads Vault two seconds after the rotation, so the next connection simply uses the new password.</p>
+  <p class="moment">The moment worth remembering: Vault changes the password without telling anyone. The app has to ask.</p>
+  <table class="map">
+    <thead><tr><th>In the story</th><th>In the code</th></tr></thead>
     <tbody>
-      <tr><td>Password in the YAML</td><td><code>spring.datasource.password</code> in <code>application.yml</code>, now removed</td></tr>
-      <tr><td>A JAR with no secrets</td><td>Jenkins/DevX build; only non-secret Vault settings in <code>ci-config.yaml</code></td></tr>
-      <tr><td>Issuer token</td><td>AAP custom credential, injected as an environment variable on the deployment gateway; policy allows only <code>update</code> on <code>auth/approle/role/&lt;role&gt;/secret-id</code></td></tr>
-      <tr><td>A locked file on each host</td><td><code>&lt;app-dir&gt;/vault/secret-id</code>, mode 0600, outside the artifact and backups</td></tr>
-      <tr><td>Hands it to Java</td><td><code>start.sh</code> exports the Secret ID; Spring resolves <code>${…SECRET_ID}</code></td></tr>
-      <tr><td>Logs in, gets a token</td><td>Spring Cloud Vault AppRole authentication</td></tr>
-      <tr><td>Reads the current password</td><td>Database secrets engine static role, <code>static-creds/&lt;role&gt;</code></td></tr>
-      <tr><td>Changes the password on its own</td><td>Static role rotation, run by Vault's own database connection user</td></tr>
+      <tr><td>Logs in to Vault</td><td>Spring Cloud Vault authentication (AppRole in real environments)</td></tr>
+      <tr><td>Reads the current password</td><td><code>&lt;backend&gt;/static-creds/&lt;role&gt;</code>, returning username, password and <code>ttl</code></td></tr>
+      <tr><td>Pool of connections</td><td>Spring Boot's <code>HikariDataSource</code></td></tr>
+      <tr><td>Vault changes the password</td><td>Static role rotation, run by Vault's database connection user</td></tr>
+      <tr><td>Re-reads two seconds after</td><td><code>CredentialRefreshScheduler</code> in the starter (<code>ttl</code> + 2 s)</td></tr>
+      <tr><td>Next connection uses the new password</td><td><code>VaultCredentialDataSource</code>, used by Hikari for every new connection</td></tr>
     </tbody>
-  </table></div>
-  <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login: the issuer token mints it, the host spends it, Vault keeps the password.</div>
+  </table>
+  <div class="call"><b>Core idea</b>The app asks Vault for the password, and the asking has to happen again after every rotation.</div>
 </section>
 
 <style>
 .card{border:1.5px solid var(--line);padding:18px 18px 8px;margin:0 0 16px}
-.tag{display:inline-block;font-size:13px;padding:2px 8px;margin-bottom:8px;border:1px solid var(--ink)}
-.tag.rev{background:var(--ink);color:var(--bg)}
-.chain{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
-.chain div{background:var(--plane);padding:10px;font-size:14px;line-height:1.4;position:relative}
-.chain b{display:block;font-size:15px}.chain i{display:block;font-style:normal;color:var(--mute);font-size:13px;margin-bottom:4px}
-.chain div:not(:last-child)::after{content:"→";position:absolute;right:-10px;top:40%;font-weight:700}
-@media(max-width:600px){.chain{grid-template-columns:minmax(0,1fr)}.chain div:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-14px}}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;margin-bottom:8px;border:1px solid var(--ink)}.tag.rev{background:var(--ink);color:var(--bg)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1.5px solid var(--ink)}.seg button{border:0;border-radius:0;min-height:40px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .stage{max-width:520px;margin:10px auto 4px;background:var(--plane);padding:6px}
 #rel{width:100%;height:auto;display:block;color:var(--ink)}
 #rel text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
-#rel .tt{font-size:15px;font-weight:700}#rel .tt.sm{font-size:14px}#rel .ts{font-size:13px;fill:var(--mute)}
+#rel .tt{font-size:15px;font-weight:700}#rel .ts{font-size:13px;fill:var(--mute)}
 #rel .nd{fill:var(--bg);stroke:var(--ink);stroke-width:1.5;transition:fill .3s}
 #rel .node.hot .nd{fill:var(--hi)}#rel .node.hot text{fill:#151515}
-#rel .host{fill:none;stroke:var(--mute);stroke-width:1.2;stroke-dasharray:5 4}
-#rel .stop{stroke:var(--warn);stroke-width:2;stroke-dasharray:6 4}
-#rel .badge{opacity:0;transition:opacity .4s}#rel .badge.on{opacity:1}
-#rel .bd{fill:var(--ink)}#rel .bt{font-size:12px;fill:var(--bg)!important;font-weight:700}#rel .bh{fill:var(--bg)}
-#rel .node.hot .bt{fill:var(--hi)!important}
+#rel .slot{fill:var(--plane2);stroke:var(--ink);stroke-width:1}#rel .slot.on{fill:var(--bg)}#rel .slot.new{fill:var(--hi)}
+#rel .sv{font-size:12px;font-weight:700}#rel .slot.new+text{fill:#151515}
 #rel .trail{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 4;opacity:.5}
-#pktr{fill:var(--hi);stroke:#151515;stroke-width:1.2}#pktt{font-size:13px;font-weight:700;fill:#151515!important}
+#pktr{fill:var(--hi);stroke:#151515;stroke-width:1.2}#pkt.deny #pktr{fill:var(--warn);stroke:var(--warn)}
+#pktt{font-size:13px;font-weight:700;fill:#151515!important}#pkt.deny #pktt{fill:#fff!important}
 .dots{display:flex;gap:5px;justify-content:center;margin:0 0 10px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--plane2)}.dots i.on{background:var(--ink)}
-.dec{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:0 0 14px}.dec div{background:var(--plane);padding:12px;font-size:15px;line-height:1.45}.dec b{display:block;margin-bottom:4px}
-@media(max-width:600px){.dec{grid-template-columns:minmax(0,1fr)}}
-.steps{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 8px;padding:0;list-style:none}
-.steps li{font-size:14px;padding:6px 10px;background:var(--plane);color:var(--mute);transition:background .25s}
-.steps li.on{background:var(--hi);color:var(--hiink);font-weight:700}
-.stepcap{min-height:52px;font-size:16px;margin:4px 0 10px}
-.ctrl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.resp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:10px 0 14px}
+.resp div{background:var(--plane);padding:10px 12px}.resp b{display:block;font-size:14px;margin-bottom:6px}
+.resp pre{background:var(--bg);margin:0 0 6px;font-size:13px}.resp mark{background:var(--hi);color:var(--hiink)}.resp .x{background:var(--warn);color:var(--bg)}
+.resp p{font-size:14px;margin:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:10px 0 14px}
+.col h4{margin:0 0 8px;font-size:15px}.col ol{list-style:none;padding:0;margin:0}
+.col li{background:var(--plane);padding:9px 10px;font-size:14px;line-height:1.35;margin-bottom:22px;position:relative}
+.col li:not(:last-child)::after{content:"↓";position:absolute;left:50%;bottom:-20px;font-weight:700}
+.col li.y{background:var(--hi);color:var(--hiink);font-weight:700}.col li.r{border-left:5px solid var(--warn)}
+@media(max-width:600px){.resp,.two{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section id="remember">
   <h2>Three things to remember</h2>
 
   <div class="card">
-    <span class="tag">The plan says</span>
-    <h3>1. Four credentials, one job each.</h3>
-    <p>Watch who holds what. The issuer token never leaves the gateway; the app ends up holding only its own Vault token and the database credentials.</p>
+    <span class="tag">How it works</span>
+    <h3>1. Three parties, and the app always asks.</h3>
+    <p>Pick a moment and step through it. Watch the password versions: in Vault, in the database, held by the app, and on each pooled connection.</p>
+    <div class="ctrl"><span class="seg" role="group" aria-label="Scenario"><button type="button" data-s="start" aria-pressed="true">Startup</button><button type="button" data-s="sched" aria-pressed="false">Scheduled rotation</button><button type="button" data-s="forced" aria-pressed="false">Forced rotation</button></span></div>
     <div class="stage">
-      <svg id="rel" viewBox="0 0 400 470" role="img" aria-label="Animated release: Jenkins, AAP gateway, Vault, the app host and PostgreSQL, with each credential moving between them">
-        <g class="node" data-n="J"><rect class="nd" x="20" y="20" width="120" height="64" rx="4"/><text x="80" y="46" text-anchor="middle" class="tt">Jenkins</text><text x="80" y="66" text-anchor="middle" class="ts">builds the JAR</text></g>
-        <g class="node" data-n="V"><rect class="nd" x="250" y="20" width="130" height="102" rx="8"/>
-          <circle cx="315" cy="60" r="22" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M315 42v9M337 60h-9M315 78v-9M293 60h9" stroke="currentColor" stroke-width="1.5"/>
-          <rect x="374" y="48" width="6" height="24" fill="currentColor"/><text x="315" y="108" text-anchor="middle" class="tt">Vault</text></g>
-        <g class="node" data-n="G"><rect class="nd" x="20" y="150" width="120" height="70" rx="4"/><text x="80" y="172" text-anchor="middle" class="tt">AAP gateway</text>
-          <g id="bIssuer" class="badge"><path d="M28 189h92l7 7-7 7H28z" class="bd"/><circle cx="36" cy="196" r="3" class="bh"/><text x="44" y="200" class="bt">issuer token</text></g></g>
-        <line x1="10" y1="250" x2="150" y2="250" class="stop"/><text x="60" y="268" class="ts">issuer token stops here</text>
-        <rect x="20" y="282" width="258" height="168" rx="6" class="host"/><text x="30" y="302" class="ts">App host (VM)</text>
-        <g class="node" data-n="F"><path class="nd" d="M32 322h40l12 12v44H32z"/><path d="M72 322v12h12" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="58" y="396" text-anchor="middle" class="ts">vault.env</text>
-          <g id="bSecret" class="badge"><rect x="38" y="344" width="40" height="16" class="bd"/><text x="58" y="356" text-anchor="middle" class="bt">ID</text></g></g>
-        <g class="node" data-n="S"><rect class="nd" x="104" y="322" width="64" height="56" rx="4"/><text x="136" y="346" text-anchor="middle" class="tt sm">systemd</text><text x="136" y="366" text-anchor="middle" class="ts">start.sh</text></g>
-        <g class="node" data-n="M"><rect class="nd" x="188" y="322" width="76" height="56" rx="4"/><text x="226" y="346" text-anchor="middle" class="tt">JVM</text><text x="226" y="366" text-anchor="middle" class="ts">Spring</text></g>
-        <g id="bToken" class="badge"><rect x="181" y="388" width="90" height="18" rx="9" class="bd"/><text x="226" y="401" text-anchor="middle" class="bt">Vault token</text></g>
-        <g id="bCreds" class="badge"><rect x="181" y="412" width="90" height="18" rx="2" class="bd"/><text x="226" y="425" text-anchor="middle" class="bt">DB creds</text></g>
-        <g class="node" data-n="D"><path class="nd" d="M298 340v74a40 10 0 0 0 80 0v-74"/><ellipse class="nd" cx="338" cy="340" rx="40" ry="10"/><text x="338" y="388" text-anchor="middle" class="ts">PostgreSQL</text></g>
+      <svg id="rel" viewBox="0 0 400 420" role="img" aria-label="Animated exchanges between the Spring Boot app, Vault and PostgreSQL, with password versions on each">
+        <g class="node" data-n="V"><rect class="nd" x="240" y="20" width="140" height="112" rx="8"/>
+          <circle cx="310" cy="56" r="20" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M310 41v8M325 56h-8M310 71v-8M295 56h8" stroke="currentColor" stroke-width="1.5"/>
+          <text x="310" y="100" text-anchor="middle" class="tt">Vault</text><text x="310" y="120" text-anchor="middle" class="ts" id="vV">password v1</text></g>
+        <g class="node" data-n="A"><rect class="nd" x="16" y="160" width="152" height="140" rx="4"/>
+          <text x="92" y="184" text-anchor="middle" class="tt">Spring Boot app</text><text x="92" y="204" text-anchor="middle" class="ts" id="vA">holds: nothing yet</text>
+          <text x="92" y="236" text-anchor="middle" class="ts">Hikari pool</text>
+          <rect class="slot" id="s0" x="30" y="246" width="36" height="26"/><text x="48" y="264" text-anchor="middle" class="sv" id="t0"></text>
+          <rect class="slot" id="s1" x="74" y="246" width="36" height="26"/><text x="92" y="264" text-anchor="middle" class="sv" id="t1"></text>
+          <rect class="slot" id="s2" x="118" y="246" width="36" height="26"/><text x="136" y="264" text-anchor="middle" class="sv" id="t2"></text></g>
+        <g class="node" data-n="D"><path class="nd" d="M262 300v80a48 11 0 0 0 96 0v-80"/><ellipse class="nd" cx="310" cy="300" rx="48" ry="11"/>
+          <text x="310" y="346" text-anchor="middle" class="tt">PostgreSQL</text><text x="310" y="366" text-anchor="middle" class="ts" id="vD">password v1</text></g>
         <path id="trail" class="trail" d=""/>
         <g id="pkt" opacity="0"><rect id="pktr" x="0" y="-11" height="22" rx="11"/><text id="pktt" x="0" y="4" text-anchor="middle"></text></g>
       </svg>
     </div>
-    <p class="stepcap" id="stepcap" aria-live="polite"></p>
+    <p class="stepcap" id="cap" aria-live="polite"></p>
     <div class="dots" id="dots" aria-hidden="true"></div>
     <div class="ctrl"><button id="back" type="button">Back</button><button id="next" type="button">Next</button><button id="play" type="button">Play</button><span class="small mute" id="stepn"></span></div>
   </div>
 
   <div class="card">
-    <span class="tag rev">Decision still open</span>
-    <h3>2. The Secret ID only matters at login, so its lifetime decides whether restarts work.</h3>
-    <p>The design replaces <code>nohup</code> with a systemd unit, so a crash or reboot now triggers a restart. That restart logs in again with the Secret ID in <code>vault.env</code>, so it only succeeds if the Secret ID is still valid.</p>
-    <div class="dec">
-      <div><b>Long-lived, bound to the host IP</b>Restarts and reboots work by themselves. Old Secret IDs are revoked at the next deploy. Needs approval.</div>
-      <div><b>5 minutes, single use (today)</b>The unit gives up after 3 failed starts; every restart goes back through the AAP job.</div>
+    <span class="tag rev">Found in DEV</span>
+    <h3>2. Spring Cloud Vault reads a static role once, because there is no lease to renew.</h3>
+    <p>Spring's refresh machinery works on Vault <b>leases</b>. A dynamic role answers with one; a static role doesn't, so after startup nothing reads it again and Hikari keeps the old password.</p>
+    <div class="resp">
+      <div><b>Dynamic role: <code>creds/&lt;role&gt;</code></b><pre><mark>lease_id        database/creds/…</mark>
+<mark>lease_duration  1h</mark>
+<mark>renewable       true</mark>
+username        v-app-x7Q…</pre><p>Spring schedules a renewal before the lease ends.</p></div>
+      <div><b>Static role: <code>static-creds/&lt;role&gt;</code></b><pre><span class="x">lease_id        (none)</span>
+<span class="x">lease_duration  0</span>
+username        app_user
+<mark>ttl             23h59m</mark></pre><p>No lease, so nothing is scheduled. The <code>ttl</code> (time to the next rotation) is only in the data.</p></div>
     </div>
-    <p>Either way the app's Vault token is periodic, so a running app never has to log in again.</p>
+    <p>The Spring Vault maintainers have declined to add this, so the fix is a small starter, not a setting.</p>
   </div>
 
   <div class="card">
-    <span class="tag rev">Found in DEV: fix in the app</span>
-    <h3>3. Rotation happens without the app, so the app must catch up.</h3>
-    <p>Spring Cloud Vault reads static-role credentials once, at startup. They carry no renewable lease, so its refresh settings never read them again, and Hikari keeps the old password. That is what DEV showed: after a rotation, new connections failed with <code>28P01</code>.</p>
-    <div class="flow"><ol>
-      <li class="bad">Vault rotates the password</li><li>Gap: a failed connect re-reads Vault and retries once</li><li class="chg">ttl + 5 s: refresher re-reads static-creds</li><li>Hikari gets the new password; old connections retire</li>
-    </ol></div>
-    <p>The fix is app code: a refresher that re-reads 5 seconds after the <code>ttl</code> Vault returns (the time to the next rotation), plus one retry on an authentication failure.</p>
+    <span class="tag">The fix</span>
+    <h3>3. Ask again at two moments: just after the rotation, and whenever the database says no.</h3>
+    <div class="two">
+      <div class="col"><h4>In the background</h4><ol>
+        <li>Read <code>static-creds</code>: password and <code>ttl</code></li>
+        <li class="y">Wait <code>ttl</code> + 2 s (at most 5 min)</li>
+        <li>Read again; if the password changed, hold the new one</li>
+      </ol></div>
+      <div class="col"><h4>For each new connection</h4><ol>
+        <li>Connect with the password the app holds</li>
+        <li class="r">Refused (<code>28P01</code>)? Re-read Vault, at most every 10 s</li>
+        <li class="y">Try once more with the new password</li>
+      </ol></div>
+    </div>
+    <p>The pool itself is never touched: Hikari asks for each new connection, and open connections finish their life normally.</p>
   </div>
-  <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login, and that login has to stay usable for as long as the app might restart or re-read.</div>
+  <div class="call"><b>Core idea</b>The app asks Vault for the password, and the starter makes sure it asks again at the right two moments.</div>
 </section>
 
 <style>
@@ -254,126 +243,51 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
 .flow li+li::before{content:"→ ";color:var(--mute);font-weight:400}
 </style>
 <section id="loop">
-  <h2>Old vs new: the same release, done both ways</h2>
-  <div class="flow"><h3>Old</h3><ol>
-    <li>Write password into YAML</li><li>Build JAR</li><li>Deploy to hosts</li><li class="bad">Start with nohup (no supervisor)</li><li>Connect</li><li class="bad">Rotate = edit every host, restart</li>
+  <h2>Old vs new: the same rotation, handled both ways</h2>
+  <div class="flow"><h3>Spring Cloud Vault alone</h3><ol>
+    <li>Read password at startup</li><li>Open connections</li><li>Vault rotates</li><li>Nothing re-reads</li><li class="bad">New connections fail: 28P01</li><li class="bad">Restart the app</li>
   </ol></div>
-  <div class="flow"><h3>New (highlighted steps are new)</h3><ol>
-    <li>Build JAR, no secrets</li><li class="chg">AAP mints a Secret ID per host</li><li class="chg">Ansible places the protected file</li><li class="chg">systemd starts start.sh, which execs Java</li><li class="chg">Log in, get a token</li><li class="chg">Read the current password</li><li>Connect</li><li class="chg">Health check, then revoke the old Secret ID</li><li class="chg">Vault rotates; the app's refresher re-reads and updates the pool</li>
+  <div class="flow"><h3>With the starter (highlighted steps are new)</h3><ol>
+    <li>Read password at startup</li><li>Open connections</li><li>Vault rotates</li><li class="chg">Re-read at ttl + 2 s</li><li class="chg">New connections use the new password</li><li class="chg">A forced rotation: refused once, re-read, retried</li>
   </ol></div>
-  <p class="small mute">The last step is only safe once the pool-refresh fix from point 3 is in place.</p>
-  <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login: every yellow step exists only because the password is no longer written down.</div>
+  <div class="call"><b>Core idea</b>The app asks Vault for the password: every yellow step is the app asking again.</div>
 </section>
 
 <style>
-.dh{font-size:20px;margin:30px 0 10px}
-.pipe{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch}
-.pc{background:var(--plane);padding:12px;font-size:14px;line-height:1.4}.pc i{display:block;font-style:normal;color:var(--mute);font-size:13px}.pc b{display:block;font-size:15px;margin:2px 0 6px}
-.fld{display:block;font:13px ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--line);padding:3px 6px;margin-top:4px}
-.pa{align-self:center;font-size:13px;color:var(--mute);text-align:center}
-.envs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0;font-size:14px}
-.chip{border:1.5px solid var(--ink);padding:3px 10px}.chip.y{background:var(--hi);color:var(--hiink);border-color:var(--hi);font-weight:700}
-.gauge{margin:10px 0 4px}.gbar{display:flex;flex-wrap:wrap;font-size:12px;font-weight:700}.gbar span{display:flex;align-items:center;padding:5px 8px;min-height:26px}
-.gbar .ok{flex:3 1 200px;background:var(--plane2)}.gbar .lo{flex:1 1 160px;background:var(--warn);color:var(--bg)}
-@media(max-width:700px){.pipe{grid-template-columns:minmax(0,1fr)}.pa{padding:2px 0}}
-.track{list-style:none;padding:0;margin:10px 0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-.track li{background:var(--plane);padding:10px 6px;text-align:center;font-size:13px;line-height:1.3;color:var(--mute);border-top:4px solid var(--plane2);transition:background .25s}
-.track li b{display:block;font-size:18px;color:var(--ink)}
-.track li.on{background:var(--hi);color:var(--hiink);border-top-color:var(--hiink)}.track li.on b{color:var(--hiink)}
-.track li.done{color:var(--ink);border-top-color:var(--ink)}
-.track li.fail{background:var(--warn);color:var(--bg);border-top-color:var(--warn)}.track li.fail b{color:var(--bg)}
-.track li.skip{opacity:.35;text-decoration:line-through}
-@media(max-width:600px){.track{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.fs{max-width:520px;margin:8px auto;background:var(--plane);padding:6px}.fs svg{width:100%;height:auto;display:block;color:var(--ink)}
-.fs text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink);font-size:13px}.fs .m{fill:var(--mute);font-size:12px}.fs .b{font-weight:700;font-size:14px}
-.fs .zone{fill:none;stroke:var(--ink);stroke-width:1.5}.fs .zr{stroke:var(--warn);stroke-dasharray:6 4}
-.fs .doc{fill:var(--bg);stroke:var(--ink);stroke-width:1.3}.fs .box{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}
-.fs .hi{fill:var(--hi);stroke:#151515}.fs .ln{stroke:var(--ink);stroke-width:1.5;fill:none}.fs .no{stroke:var(--warn);stroke-width:1.5;stroke-dasharray:5 4;fill:none}
-.fs .red{fill:var(--warn)}.fs .dk{fill:#151515!important}
-.crash{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-.crash div{flex:1 1 90px;background:var(--plane);padding:10px 8px;font-size:13px;line-height:1.3;text-align:center;opacity:.3;transition:opacity .3s,background .3s}
-.crash div b{display:block;font-size:14px}.crash div.on{opacity:1}.crash div.good{background:var(--hi);color:var(--hiink)}.crash div.bad{background:var(--warn);color:var(--bg)}
-.seg{display:inline-flex;border:1.5px solid var(--ink)}.seg button{border:0;border-radius:0;min-height:40px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.kv{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:2px 14px;font-size:15px}
+.kv{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:2px 14px;font-size:15px}
 .kv>*{padding:8px 0;border-bottom:1px solid var(--line)}
 @media(max-width:600px){.kv{grid-template-columns:minmax(0,1fr)}.kv span{border-bottom-width:2px;padding-top:0}.kv code{border:0}}
 .chk{list-style:none;padding:0;margin:8px 0}.chk li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
 .chk input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:#151515}.chk label{cursor:pointer}
 </style>
-<section id="design">
-  <h2>The detailed design</h2>
-  <p class="small mute">From <a href="https://github.com/byte-oasis/vault-database-poc/tree/main/aap">vault-database-poc/aap</a>. Names such as <code>APP_…</code> are placeholders.</p>
-
-  <h3 class="dh">1. The issuer credential in AAP</h3>
-  <div class="pipe">
-    <div class="pc"><i>AAP custom credential type</i><b>Vault Secret ID issuer</b><span class="fld">vault_token ••••••••</span><span class="fld">token_owner: platform team</span></div>
-    <div class="pa">injector<br>→</div>
-    <div class="pc"><i>Gateway job environment</i><b><code>APP_SECRET_ID_ISSUER_TOKEN</code></b>Never in extra vars, files or job output</div>
-    <div class="pa">may only<br>→</div>
-    <div class="pc"><i>Vault policy on the token</i><b>Create and revoke Secret IDs</b>For one AppRole, from the gateway's IP only</div>
-  </div>
-  <div class="envs"><span class="chip y">DEV1 credential</span>→<span class="chip">DEV1 job</span><span class="chip y">UAT1 credential</span>→<span class="chip">UAT1 job</span><span class="mute">One per environment: a DEV token can't create UAT logins.</span></div>
-  <div class="gauge" aria-label="Issuer token lifetime: a daily job renews it and fails when fewer than 7 days remain">
-    <div class="gbar"><span class="ok">Daily AAP job renews the token</span><span class="lo">&lt; 7 days left: job fails, AAP alerts</span></div>
-  </div>
-
-  <h3 class="dh">2. One host, in order</h3>
-  <ol class="track" id="track"></ol>
-  <p class="stepcap" id="tcap" aria-live="polite"></p>
-  <div class="ctrl"><button id="tback" type="button">Back</button><button id="tnext" type="button">Next</button><button id="tplay" type="button">Play</button><button id="tfail" type="button" aria-pressed="false">What if the health check fails?</button></div>
-
-  <h3 class="dh">3. Files on the host: who can read what</h3>
-  <div class="fs">
-    <svg viewBox="0 0 400 378" role="img" aria-label="Root-only files hold the Secret ID; app files hold no secrets; systemd reads the Secret ID as root and passes it to the JVM, which cannot open the file itself">
-      <rect x="10" y="14" width="186" height="214" rx="4" class="zone zr"/>
-      <rect x="24" y="28" width="12" height="10" rx="1" class="red"/><path d="M26 28v-4a4 4 0 0 1 8 0v4" fill="none" stroke="var(--warn)" stroke-width="1.6"/>
-      <text x="42" y="38" class="b">Root only</text><text x="114" y="38" class="m">/etc/&lt;app&gt;</text>
-      <path class="doc" d="M24 58h22l8 8v28H24z"/><rect x="27" y="72" width="24" height="12" class="hi"/><text x="39" y="81" text-anchor="middle" class="dk" style="font-size:9px;font-weight:700">ID</text>
-      <text x="64" y="72" class="b">vault.env</text><text x="64" y="88" class="m">the Secret ID</text>
-      <path class="doc" d="M24 112h22l8 8v28H24z"/><text x="64" y="126">secret-id.accessor</text><text x="64" y="142" class="m">to revoke it later</text>
-      <path class="doc" d="M24 166h22l8 8v28H24z"/><text x="64" y="180">&lt;app&gt;.service</text><text x="64" y="196" class="m">the systemd unit</text>
-      <rect x="206" y="14" width="184" height="214" rx="4" class="zone"/>
-      <text x="220" y="38" class="b">App account</text>
-      <path class="doc" d="M220 58h22l8 8v28H220z"/><text x="260" y="70">application-vault</text><text x="260" y="85">.properties</text><text x="260" y="100" class="m">no secrets</text>
-      <path class="doc" d="M220 130h22l8 8v28H220z"/><text x="260" y="146">start.sh</text><text x="260" y="162" class="m">checks, then exec</text>
-      <path class="ln" d="M60 230v52"/><path d="M60 288l-5-8h10z" fill="var(--ink)"/><text x="68" y="274" class="m">reads as root</text>
-      <rect x="10" y="290" width="120" height="44" rx="4" class="box"/><text x="70" y="317" text-anchor="middle" class="b">systemd</text>
-      <path class="ln" d="M130 312h126"/><path d="M262 312l-8-5v10z" fill="var(--ink)"/><text x="196" y="304" text-anchor="middle" class="m">env only</text>
-      <rect x="264" y="290" width="126" height="44" rx="4" class="box"/><text x="327" y="309" text-anchor="middle" class="b">JVM</text><text x="327" y="325" text-anchor="middle" class="m">app user</text>
-      <path class="no" d="M300 290V256H150V230"/><text x="228" y="249" text-anchor="middle" class="red" style="font-size:12px">can't open vault.env</text>
-      <text x="200" y="362" text-anchor="middle" class="m">Secret ID reaches Java only through its environment</text>
-    </svg>
-  </div>
-
-  <h3 class="dh">4. start.sh: three checks, then hand over</h3>
-  <div class="fs">
-    <svg viewBox="0 0 400 352" role="img" aria-label="start.sh checks it was started by systemd, that the Secret ID is present and that the properties file is readable, exiting 64 or 78 otherwise, then execs Java">
-      <rect x="20" y="10" width="190" height="40" rx="20" class="box"/><text x="115" y="35" text-anchor="middle">systemd starts start.sh</text>
-      <g id="ss"></g>
-      <rect x="20" y="290" width="190" height="44" rx="4" class="hi"/><text x="115" y="310" text-anchor="middle" class="b dk">exec java</text><text x="115" y="326" text-anchor="middle" class="dk" style="font-size:12px">systemd supervises the JVM</text>
-    </svg>
-  </div>
-  <p class="small mute">Exits 64 and 78 are configuration errors, so the unit doesn't retry them.</p>
-
-  <h3 class="dh">5. When the app crashes: the lifetime decision, live</h3>
-  <div class="ctrl"><span class="seg" role="group" aria-label="Secret ID lifetime"><button type="button" data-p="long" aria-pressed="true">Long-lived, host-bound</button><button type="button" data-p="short" aria-pressed="false">5 minutes, single use</button></span><button type="button" id="crashbtn">Crash the app</button></div>
-  <div class="crash" id="crash"></div>
-  <p class="stepcap" id="ccap" aria-live="polite">Pick a lifetime, then crash the app.</p>
-
-  <h3 class="dh">6. Spring settings that matter</h3>
+<section id="use">
+  <h2>Switch it on in an application</h2>
+  <p>One dependency, no code. It brings Spring Cloud Vault with it.</p>
+<pre><code>&lt;dependency&gt;
+  &lt;groupId&gt;io.byteoasis.vault&lt;/groupId&gt;
+  &lt;artifactId&gt;vault-db-credentials-starter&lt;/artifactId&gt;
+&lt;/dependency&gt;</code></pre>
+<pre><code>spring:
+  config.import: vault://
+  cloud.vault:
+    database:
+      enabled: true          # these four switch the starter on
+      backend: database
+      role: &lt;static-role&gt;
+      static-role: true
+  datasource:
+    url: jdbc:postgresql://…   # no username or password here</code></pre>
   <div class="kv">
-    <code>app-role.secret-id=${APP_VAULT_SECRET_ID}</code><span>Filled from the environment systemd provides</span>
-    <code>database.static-role=true</code><span>Reads <code>static-creds</code>, not <code>creds</code></span>
-    <code>fail-fast=true</code><span>A bad login stops startup</span>
-    <code>session.lifecycle.enabled=true</code><span>Keeps the periodic token renewed</span>
-    <code>hikari.max-lifetime=20m</code><span>Shorter than the rotation period</span>
+    <code>read-after-rotation: 2s</code><span>Re-read this long after the rotation Vault announced</span>
+    <code>max-check-interval: 5m</code><span>Re-read at least this often</span>
+    <code>min-reread-interval: 10s</code><span>After a refused login, re-read at most this often</span>
+    <code>hikari.max-lifetime: 1800000</code><span>Milliseconds; Hikari rejects values like <code>20m</code></span>
   </div>
-  <p class="small mute">Prefix: <code>spring.cloud.vault.</code> (the last one is <code>spring.datasource.</code>). None of these makes Spring re-read a static role after rotation: that needs the refresher and retry in the app code.</p>
-
-  <h3 class="dh">7. Before UAT: prove it in DEV</h3>
+  <p class="small mute">The first three are under <code>vault.db-credentials.</code>; the last is <code>spring.datasource.hikari.max-lifetime</code>. The app's Vault policy needs only <code>read</code> on <code>&lt;backend&gt;/static-creds/&lt;role&gt;</code>. Code, demo and tests: <a href="https://github.com/byte-oasis/vault-database-poc">vault-database-poc</a>.</p>
+  <h3 style="margin-top:22px">Prove it in DEV</h3>
   <ul class="chk" id="chk"></ul>
   <p class="small mute" id="chkn"></p>
-  <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login, and every file, check and unit in the design exists to protect that one login.</div>
+  <div class="call"><b>Core idea</b>The app asks Vault for the password: one dependency and four settings make it ask again after rotations.</div>
 </section>
 
 <style>
@@ -385,32 +299,30 @@ details ul{margin:10px 0 0;padding-left:20px}
 <section id="words">
   <h2>Words you need</h2>
   <dl class="words">
-    <dt>Role ID and Secret ID</dt><dd>The two halves of an AppRole login. The Role ID is like a username and isn't secret; the Secret ID is like a password and can expire or be limited to a number of uses.</dd>
-    <dt>Issuer token</dt><dd>A Vault token whose only permission is creating Secret IDs for one role. It lives in AAP and never on an application host.</dd>
-    <dt>Static role</dt><dd>Vault takes over an existing database account and rotates its password on a schedule; the app reads the current one from <code>static-creds/&lt;role&gt;</code>.</dd>
-    <dt>Periodic token</dt><dd>A Vault token with no maximum lifetime as long as it is renewed in time, so the app never has to log in again with an expired Secret ID.</dd>
+    <dt>Static role</dt><dd>Vault takes over an existing database user and changes its password on a schedule. Apps read the current one from <code>static-creds/&lt;role&gt;</code>.</dd>
+    <dt>Lease</dt><dd>Vault's promise that a secret stays valid for a while, which a client can renew. Dynamic credentials have one; static-role credentials don't.</dd>
+    <dt>ttl</dt><dd>In a <code>static-creds</code> answer: the seconds left until Vault's next rotation. The starter uses it to know when to ask again.</dd>
+    <dt>28P01</dt><dd>PostgreSQL's error code for a wrong password. It's the signal that the app is holding an old one.</dd>
   </dl>
-  <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login: a Secret ID, spent once to get a token.</div>
+  <div class="call"><b>Core idea</b>The app asks Vault for the password: the ttl says when, and 28P01 says it waited too long.</div>
 </section>
 
 <section id="watch">
   <h2>Watch out</h2>
   <div class="box">
-    <p>DEV onboarding worked, but with only the Spring Cloud Vault dependencies the app never picked up a rotated password; the refresher fix hasn't been tested yet.</p>
-    <p style="margin:0">Binding a Secret ID to the host IP fails if Vault sees a different address (NAT or a proxy); check it per host in DEV.</p>
+    <p>The starter passed its tests against Vault 1.20 and PostgreSQL 17 on GitHub's build servers, but it hasn't run in your environment yet.</p>
+    <p style="margin:0">It handles static roles only, one role per app, and only Spring Boot's default Hikari pool.</p>
   </div>
   <details>
     <summary>Left out on purpose</summary>
     <ul>
-      <li>The temporary settings JSON and release-directory cleanup: housekeeping that doesn't change how credentials flow.</li>
-      <li><code>pipefail</code> and output formatting in the install script: implementation detail.</li>
-      <li>AAP survey or prompt-on-launch setup: one-time configuration in the AAP UI.</li>
-      <li>The path when Vault is disabled: it keeps today's behaviour.</li>
-      <li>UAT rollout: not configured yet.</li>
-      <li>Hardening details now in the design (root-only <code>vault.env</code>, audit metadata on each Secret ID, the daily issuer-token renewal job, <code>start.sh</code> refusing to run outside systemd): they protect the flow but don't change its shape.</li>
+      <li>How the app is built and deployed (Jenkins, AAP, getting the Secret ID onto the host, systemd): separate from how the app talks to Vault.</li>
+      <li>Dynamic roles: they come with leases and need a different approach.</li>
+      <li>Setting up the Vault side (the database connection user and its permissions): the Vault and database teams' job.</li>
+      <li>Namespaces, TLS and AppRole details: Spring Cloud Vault settings that don't change the flow.</li>
     </ul>
   </details>
-  <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login, and until a real deployment proves it, that is still a plan.</div>
+  <div class="call"><b>Core idea</b>The app asks Vault for the password; until it does that in your environment, it's a tested design, not a proven one.</div>
 </section>
 
 <style>
@@ -420,14 +332,14 @@ textarea{width:100%;min-height:96px;font:16px/1.5 "Hanken Grotesk",system-ui,san
 .ans{display:none;background:var(--plane);padding:12px 14px;margin-top:10px}.ans.show{display:block}
 .err{color:var(--warn);font-size:14px;min-height:20px;margin:6px 0 0}
 .empty{border:1.5px dashed var(--line);padding:18px;color:var(--mute);min-height:80px}
-pre.fallback{white-space:pre-wrap;background:var(--plane);padding:12px;font-size:14px;display:none}
+pre.fallback{white-space:pre-wrap;display:none}
 </style>
 <section id="check">
   <h2>Check yourself</h2>
   <div id="qs"></div>
   <div class="ctrl"><button id="copy" type="button">Copy my answers as a prompt</button><span class="small mute" id="copymsg" aria-live="polite"></span></div>
   <pre class="fallback" id="fallback"></pre>
-  <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login; the app trades it for the database password at startup.</div>
+  <div class="call"><b>Core idea</b>The app asks Vault for the database password, and asks again whenever Vault changes it.</div>
 </section>
 
 <section id="mine">
@@ -442,62 +354,82 @@ pre.fallback{white-space:pre-wrap;background:var(--plane);padding:12px;font-size
 
 <script>
 {
-const P={J:[80,86],G:[80,148],Gt:[140,172],Gr:[140,186],Gb:[40,222],V:[250,78],Vr:[250,92],Vb:[292,124],Vb2:[306,124],F:[46,320],Fr:[84,350],S:[104,350],Sr:[168,350],M:[188,350],Mt:[222,320],Mt2:[236,320],Mr:[264,360],D:[298,376]};
-const STEPS=[
- {n:'J',a:'J',b:'G',k:'JAR',c:'Jenkins builds the JAR with no secrets in it and starts the AAP job.'},
- {n:'G',a:'Gr',b:'Gr',k:'issuer token',c:'AAP injects the issuer token into the gateway from its own credential store.'},
- {n:'V',a:'Gt',b:'V',k:'issuer token',c:'The gateway uses it to ask Vault for a Secret ID for this host.'},
- {n:'G',a:'Vr',b:'Gr',k:'Secret ID',c:'Vault returns a new Secret ID: one per host.'},
- {n:'F',a:'Gb',b:'F',k:'Secret ID',c:'Ansible writes it to /etc/<app>/vault.env, readable only by root. The issuer token stays behind.'},
- {n:'S',a:'Fr',b:'S',k:'Secret ID',c:'systemd reads vault.env as root and starts start.sh with the Secret ID in its environment.'},
- {n:'M',a:'Sr',b:'M',k:'env var',c:'start.sh checks its inputs and execs Java, so systemd supervises the JVM directly.'},
- {n:'V',a:'Mt',b:'Vb',k:'Role ID + Secret ID',c:'Spring Cloud Vault logs in with the Role ID and the Secret ID.'},
- {n:'M',a:'Vb2',b:'Mt2',k:'Vault token',c:'Vault returns the app\u2019s own Vault token.'},
- {n:'V',a:'Mt',b:'Vb',k:'read creds',c:'Spring uses the token to read the static role\u2019s credentials.'},
- {n:'M',a:'Vb2',b:'Mt2',k:'DB creds',c:'Vault returns the current username and password.'},
- {n:'D',a:'Mr',b:'D',k:'SQL',c:'Hikari connects straight to PostgreSQL. Vault is no longer in the path.'},
- {n:'V',a:'Gt',b:'V',k:'revoke old ID',c:'Once the health check reports UP, the gateway revokes the host\u2019s previous Secret ID.'}
-];
-const BADGES=[['bIssuer',1],['bSecret',4],['bToken',8],['bCreds',10]];
-const svg=document.getElementById('rel'),pkt=document.getElementById('pkt'),pr=document.getElementById('pktr'),pt=document.getElementById('pktt'),trail=document.getElementById('trail');
-const cap=document.getElementById('stepcap'),num=document.getElementById('stepn'),dots=document.getElementById('dots'),playB=document.getElementById('play');
-dots.innerHTML=STEPS.map(()=>'<i></i>').join('');
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let cur=-1,anim=0,timer=0;
-function place(x,y){pkt.setAttribute('transform','translate('+x+' '+y+')');}
+const P={A_V:[[168,196],[240,104]],V_A:[[240,120],[168,212]],A_D:[[168,276],[262,326]],D_A:[[262,344],[168,292]],V_D:[[310,132],[310,288]]};
+const S=(e,k,c,st,deny)=>({e,k,c,st,deny});
+const st=(v,d,a,p,hot)=>({v,d,a,p,hot});
+const SC={
+ start:[
+  S('A_V','log in','The app logs in to Vault (AppRole in real environments).',st('v1','v1','nothing yet',[],'V')),
+  S('V_A','Vault token','Vault returns a token the app uses for its reads.',st('v1','v1','a Vault token',[],'A')),
+  S('A_V','read static-creds','With the token, the app reads static-creds for its role.',st('v1','v1','a Vault token',[],'V')),
+  S('V_A','v1 + ttl','Vault answers with the username, password v1 and the ttl until the next rotation.',st('v1','v1','password v1',[],'A')),
+  S('A_D','connect with v1','Hikari opens its connections with v1. Vault is not in the query path.',st('v1','v1','password v1',['v1','v1','v1'],'D'))],
+ sched:[
+  S('V_D','rotate','At the scheduled time, Vault changes the password in PostgreSQL with its own admin account. The open connections keep working.',st('v2','v2','password v1',['v1','v1','v1'],'D')),
+  S('A_V','re-read (ttl + 2 s)','Two seconds after the announced rotation, the starter reads static-creds again.',st('v2','v2','password v1',['v1','v1','v1'],'V')),
+  S('V_A','v2 + new ttl','Vault returns v2 and the time to the following rotation.',st('v2','v2','password v2',['v1','v1','v1'],'A')),
+  S('A_D','new connection: v2','The next new connection uses v2 straight away. Nothing is refused.',st('v2','v2','password v2',['v1','v1','v2'],'D')),
+  S('A_D','replace retired','As old connections reach max-lifetime, Hikari replaces them, all with v2.',st('v2','v2','password v2',['v2','v2','v2'],'D'))],
+ forced:[
+  S('V_D','rotate-role (forced)','Someone forces a rotation early. The starter isn’t due to re-read yet.',st('v3','v3','password v2',['v2','v2','v2'],'D')),
+  S('A_D','connect with v2','A new connection is needed and goes out with v2.',st('v3','v3','password v2',['v2','v2','v2'],'D')),
+  S('D_A','28P01 refused','PostgreSQL refuses it: wrong password.',st('v3','v3','password v2',['v2','v2','v2'],'A'),true),
+  S('A_V','re-read','The starter re-reads Vault straight away (at most every 10 s).',st('v3','v3','password v2',['v2','v2','v2'],'V')),
+  S('V_A','v3','Vault returns v3.',st('v3','v3','password v3',['v2','v2','v2'],'A')),
+  S('A_D','retry once with v3','The same connection attempt is retried once with v3 and succeeds. The caller only saw a short delay.',st('v3','v3','password v3',['v2','v2','v3'],'D'))]
+};
+const pkt=document.getElementById('pkt'),pr=document.getElementById('pktr'),pt=document.getElementById('pktt'),trail=document.getElementById('trail');
+const cap=document.getElementById('cap'),num=document.getElementById('stepn'),dots=document.getElementById('dots'),playB=document.getElementById('play'),svg=document.getElementById('rel');
+let key='start',cur=-1,anim=0,timer=0;
+const place=(x,y)=>pkt.setAttribute('transform','translate('+x+' '+y+')');
+function setState(s){
+ document.getElementById('vV').textContent='password '+(s?s.v:'v1');
+ document.getElementById('vD').textContent='password '+(s?s.d:'v1');
+ document.getElementById('vA').textContent='holds: '+(s?s.a:'nothing yet');
+ const pool=s?s.p:[],top=s?s.v:'v1';
+ for(let i=0;i<3;i++){const r=document.getElementById('s'+i),t=document.getElementById('t'+i),v=pool[i]||'';
+  t.textContent=v;r.setAttribute('class','slot'+(v?(v===top&&key!=='start'?' new':' on'):''));}
+ svg.querySelectorAll('.node').forEach(g=>g.classList.toggle('hot',!!s&&g.dataset.n===s.hot));
+}
 function render(){
- const s=STEPS[cur];
- svg.querySelectorAll('.node').forEach(g=>g.classList.toggle('hot',s&&g.dataset.n===s.n));
- BADGES.forEach(([id,at])=>document.getElementById(id).classList.toggle('on',cur>=at));
- dots.querySelectorAll('i').forEach((d,i)=>d.classList.toggle('on',i===cur));
- num.textContent=cur<0?'':(cur+1)+' / '+STEPS.length;
+ const steps=SC[key],s=steps[cur];
+ dots.innerHTML=steps.map((_,i)=>'<i'+(i===cur?' class="on"':'')+'></i>').join('');
+ num.textContent=cur<0?'':(cur+1)+' / '+steps.length;
  cancelAnimationFrame(anim);
+ const before=(key==='start')?null:(key==='sched'?st('v1','v1','password v1',['v1','v1','v1'],null):st('v2','v2','password v2',['v2','v2','v2'],null));
+ setState(s?s.st:before);
  if(!s){cap.textContent='Press Play, or Next to go one step at a time.';pkt.setAttribute('opacity','0');trail.setAttribute('d','');return;}
- cap.textContent=s.c;
+ cap.textContent=s.c;pkt.classList.toggle('deny',!!s.deny);
  pt.textContent=s.k;const w=Math.max(44,pt.getComputedTextLength()+22);pr.setAttribute('x',-w/2);pr.setAttribute('width',w);
- const A=P[s.a],B=P[s.b];pkt.setAttribute('opacity','1');
- trail.setAttribute('d',s.a===s.b?'':'M'+A[0]+' '+A[1]+'L'+B[0]+' '+B[1]);
- const clamp=(x)=>Math.min(400-w/2-2,Math.max(w/2+2,x));
- if(still||s.a===s.b){place(clamp(B[0]),B[1]);return;}
- const t0=performance.now(),dur=900;
- const f=(t)=>{let k=Math.min(1,(t-t0)/dur);k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
-  place(clamp(A[0]+(B[0]-A[0])*k),A[1]+(B[1]-A[1])*k);if(k<1)anim=requestAnimationFrame(f);};
+ const [A,B]=P[s.e];pkt.setAttribute('opacity','1');trail.setAttribute('d','M'+A[0]+' '+A[1]+'L'+B[0]+' '+B[1]);
+ const cx=x=>Math.min(400-w/2-2,Math.max(w/2+2,x));
+ if(still){place(cx(B[0]),B[1]);return;}
+ const t0=performance.now(),f=t=>{let k=Math.min(1,(t-t0)/900);k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;place(cx(A[0]+(B[0]-A[0])*k),A[1]+(B[1]-A[1])*k);if(k<1)anim=requestAnimationFrame(f);};
  anim=requestAnimationFrame(f);
 }
-function stopPlay(){clearInterval(timer);timer=0;playB.textContent='Play';}
-function go(d){cur=Math.max(-1,Math.min(STEPS.length-1,cur+d));render();if(cur>=STEPS.length-1)stopPlay();}
-document.getElementById('next').addEventListener('click',()=>{stopPlay();if(cur>=STEPS.length-1)cur=-1;go(1);});
+const stopPlay=()=>{clearInterval(timer);timer=0;playB.textContent='Play';};
+const go=d=>{const n=SC[key].length;cur=Math.max(-1,Math.min(n-1,cur+d));render();if(cur>=n-1)stopPlay();};
+document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{stopPlay();key=b.dataset.s;cur=-1;document.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render();}));
+document.getElementById('next').addEventListener('click',()=>{stopPlay();if(cur>=SC[key].length-1)cur=-1;go(1);});
 document.getElementById('back').addEventListener('click',()=>{stopPlay();go(-1);});
-playB.addEventListener('click',()=>{if(timer){stopPlay();return;}if(cur>=STEPS.length-1)cur=-1;go(1);timer=setInterval(()=>go(1),2400);playB.textContent='Pause';});
+playB.addEventListener('click',()=>{if(timer){stopPlay();return;}if(cur>=SC[key].length-1)cur=-1;go(1);timer=setInterval(()=>go(1),2400);playB.textContent='Pause';});
 render();
 
+const K=['Startup: /whoami answers and the log shows the DataSource using Vault static-role credentials','Scheduled rotation: within a few seconds the log shows "Picked up rotated database credentials"','Forced rotation (rotate-role): the next new connection is refused once, retried, and succeeds','Old connections keep working through a rotation','Vault unreachable for a while: open connections keep working; new ones work once Vault is back','No username or password for the database anywhere in the app’s config'];
+let saved=[];try{saved=JSON.parse(localStorage.getItem('vault-note-chk2')||'[]');}catch(e){}
+const ck=document.getElementById('chk'),cn=document.getElementById('chkn');
+ck.innerHTML=K.map((k,i)=>'<li><input type="checkbox" id="k'+i+'"'+(saved[i]?' checked':'')+'><label for="k'+i+'">'+k+'</label></li>').join('');
+const cnt=()=>{const v=[...ck.querySelectorAll('input')].map(x=>x.checked);cn.textContent=v.filter(Boolean).length+' of '+K.length+' checked (kept in this browser only).';try{localStorage.setItem('vault-note-chk2',JSON.stringify(v));}catch(e){}};
+ck.addEventListener('change',cnt);cnt();
+
 const QS=[
- ['Shift','In the new flow, which credential can create a Secret ID, and which can read the database password? Why does keeping them apart matter?',
-  'Only the issuer token on the AAP gateway can create Secret IDs; only the app’s Vault token, obtained at login, can read the database credentials. A compromised app host gives an attacker that host’s login, not the power to mint more, and a leaked issuer token still cannot read any data.'],
- ['Mechanism','Walk through what happens between systemctl start and the first database query.',
-  'systemd reads vault.env as root and starts start.sh with the Secret ID in its environment; start.sh checks its inputs and execs Java; Spring resolves the placeholder, logs in with the Role ID and Secret ID, gets a Vault token, reads static-creds for the role, fills the datasource username and password, builds the Hikari pool and connects.'],
- ['Prediction','The Secret ID has a 5-minute TTL and a single use. The VM reboots the next day. What happens, and how could you fix it?',
-  'systemd starts the app on boot, but its login fails because the Secret ID has expired and was already used. After three failed starts the unit gives up, and the app stays down until the AAP job runs again for that host. Fixes: re-run AAP for every restart, an approved long-lived Secret ID bound to the host, or a Vault Proxy that holds the login.']
+ ['Shift','Why doesn’t Spring Cloud Vault on its own pick up a rotated static-role password?',
+  'Its refresh logic only renews Vault leases. A static-creds answer has no lease, so after the startup read nothing reads it again, and Hikari keeps the password it was built with.'],
+ ['Mechanism','Vault’s scheduled rotation happens at 02:00:00. What happens to a new connection opened at 02:00:01, and to one opened at 02:00:03?',
+  'At 02:00:01 the app still holds the old password (the starter re-reads at ttl + 2 s), so the connection is refused with 28P01, the starter re-reads Vault and retries once, and it succeeds. At 02:00:03 the scheduled re-read has already happened, so the connection uses the new password first time.'],
+ ['Prediction','Someone forces a rotation at 10:00 and the next scheduled one is tomorrow. What happens to (a) open connections and (b) the next new connection?',
+  '(a) They keep working; PostgreSQL doesn’t drop sessions when a password changes. (b) It is refused once, the starter re-reads Vault and retries with the new password, and it succeeds. Without the retry, the scheduled check within 5 minutes would also catch it.']
 ];
 const qs=document.getElementById('qs');
 qs.innerHTML=QS.map((q,i)=>'<div class="q"><label for="a'+i+'">'+(i+1)+'. '+q[1]+'</label><textarea id="a'+i+'" placeholder="Your answer"></textarea><p class="err" id="e'+i+'"></p><button type="button" data-r="'+i+'">Show model answer</button><div class="ans" id="m'+i+'"></div></div>').join('');
@@ -505,69 +437,14 @@ QS.forEach((q,i)=>{document.getElementById('m'+i).textContent=q[2];});
 qs.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;const i=b.dataset.r,t=document.getElementById('a'+i),er=document.getElementById('e'+i);
  if(!t.value.trim()){er.textContent='Write your answer first.';t.focus();return;}er.textContent='';document.getElementById('m'+i).classList.add('show');});
 qs.addEventListener('input',e=>{if(e.target.id&&e.target.id[0]==='a')document.getElementById('e'+e.target.id.slice(1)).textContent='';});
-
 document.getElementById('copy').addEventListener('click',async()=>{
  const msg=document.getElementById('copymsg'),fb=document.getElementById('fallback');
- const body='/teach-back\n\nNote: How a Spring Boot app gets its database password from Vault at deploy time\n\n'+
+ const body='/teach-back\n\nNote: How a Spring Boot app keeps its database password in step with Vault\n\n'+
   QS.map((q,i)=>'Q'+(i+1)+' ('+q[0]+'): '+q[1]+'\nMy answer: '+(document.getElementById('a'+i).value.trim()||'(no answer)')).join('\n\n');
  try{await navigator.clipboard.writeText(body);msg.textContent='Copied. Paste it into Claude.';fb.style.display='none';}
  catch(err){msg.textContent='Copy was blocked here. Select the text below and copy it.';fb.textContent=body;fb.style.display='block';}
 });
 }
 </script>
-<script>
-{
-const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const T=[
- ['Check','settings','Check the settings and that the issuer token is on the gateway.'],
- ['Remember','old ID','Read the accessor of the Secret ID installed now.'],
- ['Mint','new ID','Create a new Secret ID bound to this host’s IP, tagged with host and release for the audit log.'],
- ['Write','vault.env','Write vault.env (root only) and the new accessor.'],
- ['Install','unit','Install the properties, start.sh and the systemd unit; stop a nohup copy once.'],
- ['Health','UP?','Restart the unit and wait for /actuator/health to report UP, database included.'],
- ['Revoke','old ID','Only now, revoke the previous Secret ID by its accessor.']
-];
-const tr=document.getElementById('track'),tc=document.getElementById('tcap'),fb=document.getElementById('tfail'),tp=document.getElementById('tplay');
-tr.innerHTML=T.map((t,i)=>'<li><b>'+(i+1)+'</b>'+t[0]+'<br>'+t[1]+'</li>').join('');
-let ti=-1,fail=false,tt=0;
-function tdraw(){tr.querySelectorAll('li').forEach((li,i)=>{li.className='';
- if(fail&&i===5&&ti>=5)li.className='fail';else if(fail&&i===6&&ti>=6)li.className='skip';else if(i===ti)li.className='on';else if(i<ti)li.className='done';});
- if(ti<0){tc.textContent='Press Play, or Next to go one step at a time.';return;}
- tc.textContent=fail&&ti===5?'Health check fails: the deploy stops here.':fail&&ti===6?'Step 7 never runs, so the previous Secret ID stays valid while you investigate.':T[ti][2];}
-function tstop(){clearInterval(tt);tt=0;tp.textContent='Play';}
-function tgo(d){ti=Math.max(-1,Math.min(6,ti+d));tdraw();if(ti>=6)tstop();}
-document.getElementById('tnext').addEventListener('click',()=>{tstop();if(ti>=6)ti=-1;tgo(1);});
-document.getElementById('tback').addEventListener('click',()=>{tstop();tgo(-1);});
-tp.addEventListener('click',()=>{if(tt){tstop();return;}if(ti>=6)ti=-1;tgo(1);tt=setInterval(()=>tgo(1),1800);tp.textContent='Pause';});
-fb.addEventListener('click',()=>{fail=!fail;fb.setAttribute('aria-pressed',String(fail));fb.textContent=fail?'Back to a healthy deploy':'What if the health check fails?';tdraw();});
-tdraw();
-
-const SS=[['Run by systemd?','exit 64','use systemctl'],['Secret ID set?','exit 78','redeploy via AAP'],['Properties readable?','exit 78','redeploy via AAP']];
-document.getElementById('ss').innerHTML=SS.map((s,i)=>{const y=70+i*72;
- return '<path class="ln" d="M115 '+(y-20)+'v18"/><path d="M115 '+y+'l-5-8h10z" fill="var(--ink)"/>'+
- '<rect x="20" y="'+y+'" width="190" height="44" rx="4" class="box"/><text x="115" y="'+(y+27)+'" text-anchor="middle" class="b">'+s[0]+'</text>'+
- '<path class="no" d="M210 '+(y+22)+'h42"/><text x="231" y="'+(y+15)+'" text-anchor="middle" class="m">no</text>'+
- '<rect x="256" y="'+y+'" width="130" height="44" rx="4" class="box" style="stroke:var(--warn)"/><text x="321" y="'+(y+19)+'" text-anchor="middle" class="b red">'+s[1]+'</text><text x="321" y="'+(y+35)+'" text-anchor="middle" class="m">'+s[2]+'</text>'+
- '<text x="124" y="'+(y+60)+'" class="m">yes</text>';}).join('')+'<path class="ln" d="M115 '+(70+2*72+44)+'v'+(290-(70+2*72+44)-2)+'"/><path d="M115 290l-5-8h10z" fill="var(--ink)"/>';
-
-const C={long:[['Crash','JVM exits','bad'],['Restart 1','after 15 s','good','Login with the same Secret ID works: back up, nobody paged.']],
- short:[['Crash','JVM exits','bad'],['Restart 1','login refused','bad'],['Restart 2','login refused','bad'],['Restart 3','login refused','bad'],['Unit stops','limit: 3 tries','bad','The Secret ID expired and was used once. Re-run the AAP job for this host.']]};
-let prof='long',ct=[];
-const cr=document.getElementById('crash'),cc=document.getElementById('ccap');
-document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{prof=b.dataset.p;document.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));cr.innerHTML='';cc.textContent='Now crash the app.';}));
-document.getElementById('crashbtn').addEventListener('click',()=>{ct.forEach(clearTimeout);ct=[];const seq=C[prof];
- cr.innerHTML=seq.map(s=>'<div><b>'+s[0]+'</b>'+s[1]+'</div>').join('');cc.textContent='';
- const boxes=cr.querySelectorAll('div');
- seq.forEach((s,i)=>{ct.push(setTimeout(()=>{boxes[i].classList.add('on',s[2]);if(s[3])cc.textContent=s[3];},still?0:i*750));});});
-
-const K=['Fresh deploy: health is UP; vault.env is root 0600 and the app user can’t read it','systemctl restart: works with a long-lived Secret ID; stops after 3 tries with a 5-minute one','Reboot: same result as the restart test','Forced rotation: the app keeps working','Second deploy: the previous Secret ID is revoked (one per host in Vault)','Running start.sh by hand is refused (exit 64)','Issuer token near expiry: the renewal job fails and alerts','AAP job output contains no Secret ID or token'];
-let saved=[];try{saved=JSON.parse(localStorage.getItem('vault-note-chk')||'[]');}catch(e){}
-const ck=document.getElementById('chk'),cn=document.getElementById('chkn');
-ck.innerHTML=K.map((k,i)=>'<li><input type="checkbox" id="k'+i+'"'+(saved[i]?' checked':'')+'><label for="k'+i+'">'+k+'</label></li>').join('');
-const cnt=()=>{const v=[...ck.querySelectorAll('input')].map(x=>x.checked);cn.textContent=v.filter(Boolean).length+' of '+K.length+' checked (kept in this browser only).';try{localStorage.setItem('vault-note-chk',JSON.stringify(v));}catch(e){}};
-ck.addEventListener('change',cnt);cnt();
-}
-</script>
-
 </body>
 </html>
