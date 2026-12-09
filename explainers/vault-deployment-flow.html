@@ -47,13 +47,13 @@ nav.toc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;padding:0 0 18px
 nav.toc a{color:var(--ink)}
 </style>
 <header>
-  <p class="meta">Explainer · 7 December 2026, updated 8 December with the detailed design · Source: internal deployment-flow plan and design (not linked; names, URLs and IDs replaced with placeholders)</p>
+  <p class="meta">Explainer · 7 December 2026, updated 9 December with the detailed design · Source: internal deployment-flow plan and design (not linked; names, URLs and IDs replaced with placeholders)</p>
   <h1>How a Spring Boot app gets its database password from Vault at deploy time</h1>
   <p class="mute">A plan for engineers moving one app's database credentials from YAML into HashiCorp Vault, using Jenkins, AAP (Ansible Automation Platform) and Spring Cloud Vault. Includes the gaps found when the plan was reviewed.</p>
 </header>
 <div class="tldr" role="note"><small>Core idea</small><p>Deploy time hands each host a <mark>fresh Vault login</mark>; the app trades it for the database password at startup.</p></div>
 <nav class="toc" aria-label="Sections">
-  <a href="#shift">The big shift</a><a href="#picture">Picture it</a><a href="#remember">Three things to remember</a><a href="#loop">Old vs new</a><a href="#words">Words you need</a><a href="#watch">Watch out</a><a href="#check">Check yourself</a><a href="#mine">My explanation</a><a href="#gaps">Open gaps</a>
+  <a href="#shift">The big shift</a><a href="#picture">Picture it</a><a href="#remember">Three things to remember</a><a href="#loop">Old vs new</a><a href="#design">The detailed design</a><a href="#words">Words you need</a><a href="#watch">Watch out</a><a href="#check">Check yourself</a><a href="#mine">My explanation</a><a href="#gaps">Open gaps</a>
 </nav>
 
 <style>
@@ -263,6 +263,117 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
 </section>
 
 <style>
+.dh{font-size:20px;margin:30px 0 10px}
+.pipe{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch}
+.pc{background:var(--plane);padding:12px;font-size:14px;line-height:1.4}.pc i{display:block;font-style:normal;color:var(--mute);font-size:13px}.pc b{display:block;font-size:15px;margin:2px 0 6px}
+.fld{display:block;font:13px ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--line);padding:3px 6px;margin-top:4px}
+.pa{align-self:center;font-size:13px;color:var(--mute);text-align:center}
+.envs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0;font-size:14px}
+.chip{border:1.5px solid var(--ink);padding:3px 10px}.chip.y{background:var(--hi);color:var(--hiink);border-color:var(--hi);font-weight:700}
+.gauge{margin:10px 0 4px}.gbar{display:flex;flex-wrap:wrap;font-size:12px;font-weight:700}.gbar span{display:flex;align-items:center;padding:5px 8px;min-height:26px}
+.gbar .ok{flex:3 1 200px;background:var(--plane2)}.gbar .lo{flex:1 1 160px;background:var(--warn);color:var(--bg)}
+@media(max-width:700px){.pipe{grid-template-columns:minmax(0,1fr)}.pa{padding:2px 0}}
+.track{list-style:none;padding:0;margin:10px 0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.track li{background:var(--plane);padding:10px 6px;text-align:center;font-size:13px;line-height:1.3;color:var(--mute);border-top:4px solid var(--plane2);transition:background .25s}
+.track li b{display:block;font-size:18px;color:var(--ink)}
+.track li.on{background:var(--hi);color:var(--hiink);border-top-color:var(--hiink)}.track li.on b{color:var(--hiink)}
+.track li.done{color:var(--ink);border-top-color:var(--ink)}
+.track li.fail{background:var(--warn);color:var(--bg);border-top-color:var(--warn)}.track li.fail b{color:var(--bg)}
+.track li.skip{opacity:.35;text-decoration:line-through}
+@media(max-width:600px){.track{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.fs{max-width:520px;margin:8px auto;background:var(--plane);padding:6px}.fs svg{width:100%;height:auto;display:block;color:var(--ink)}
+.fs text{font-family:"Hanken Grotesk",system-ui,sans-serif;fill:var(--ink);font-size:13px}.fs .m{fill:var(--mute);font-size:12px}.fs .b{font-weight:700;font-size:14px}
+.fs .zone{fill:none;stroke:var(--ink);stroke-width:1.5}.fs .zr{stroke:var(--warn);stroke-dasharray:6 4}
+.fs .doc{fill:var(--bg);stroke:var(--ink);stroke-width:1.3}.fs .box{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}
+.fs .hi{fill:var(--hi);stroke:#151515}.fs .ln{stroke:var(--ink);stroke-width:1.5;fill:none}.fs .no{stroke:var(--warn);stroke-width:1.5;stroke-dasharray:5 4;fill:none}
+.fs .red{fill:var(--warn)}.fs .dk{fill:#151515!important}
+.crash{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.crash div{flex:1 1 90px;background:var(--plane);padding:10px 8px;font-size:13px;line-height:1.3;text-align:center;opacity:.3;transition:opacity .3s,background .3s}
+.crash div b{display:block;font-size:14px}.crash div.on{opacity:1}.crash div.good{background:var(--hi);color:var(--hiink)}.crash div.bad{background:var(--warn);color:var(--bg)}
+.seg{display:inline-flex;border:1.5px solid var(--ink)}.seg button{border:0;border-radius:0;min-height:40px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.kv{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:2px 14px;font-size:15px}
+.kv>*{padding:8px 0;border-bottom:1px solid var(--line)}
+@media(max-width:600px){.kv{grid-template-columns:minmax(0,1fr)}.kv span{border-bottom-width:2px;padding-top:0}.kv code{border:0}}
+.chk{list-style:none;padding:0;margin:8px 0}.chk li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
+.chk input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:#151515}.chk label{cursor:pointer}
+</style>
+<section id="design">
+  <h2>The detailed design</h2>
+  <p class="small mute">From <a href="https://github.com/byte-oasis/vault-database-poc/tree/main/aap">vault-database-poc/aap</a>. Names such as <code>APP_…</code> are placeholders.</p>
+
+  <h3 class="dh">1. The issuer credential in AAP</h3>
+  <div class="pipe">
+    <div class="pc"><i>AAP custom credential type</i><b>Vault Secret ID issuer</b><span class="fld">vault_token ••••••••</span><span class="fld">token_owner: platform team</span></div>
+    <div class="pa">injector<br>→</div>
+    <div class="pc"><i>Gateway job environment</i><b><code>APP_SECRET_ID_ISSUER_TOKEN</code></b>Never in extra vars, files or job output</div>
+    <div class="pa">may only<br>→</div>
+    <div class="pc"><i>Vault policy on the token</i><b>Create and revoke Secret IDs</b>For one AppRole, from the gateway's IP only</div>
+  </div>
+  <div class="envs"><span class="chip y">DEV1 credential</span>→<span class="chip">DEV1 job</span><span class="chip y">UAT1 credential</span>→<span class="chip">UAT1 job</span><span class="mute">One per environment: a DEV token can't create UAT logins.</span></div>
+  <div class="gauge" aria-label="Issuer token lifetime: a daily job renews it and fails when fewer than 7 days remain">
+    <div class="gbar"><span class="ok">Daily AAP job renews the token</span><span class="lo">&lt; 7 days left: job fails, AAP alerts</span></div>
+  </div>
+
+  <h3 class="dh">2. One host, in order</h3>
+  <ol class="track" id="track"></ol>
+  <p class="stepcap" id="tcap" aria-live="polite"></p>
+  <div class="ctrl"><button id="tback" type="button">Back</button><button id="tnext" type="button">Next</button><button id="tplay" type="button">Play</button><button id="tfail" type="button" aria-pressed="false">What if the health check fails?</button></div>
+
+  <h3 class="dh">3. Files on the host: who can read what</h3>
+  <div class="fs">
+    <svg viewBox="0 0 400 378" role="img" aria-label="Root-only files hold the Secret ID; app files hold no secrets; systemd reads the Secret ID as root and passes it to the JVM, which cannot open the file itself">
+      <rect x="10" y="14" width="186" height="214" rx="4" class="zone zr"/>
+      <rect x="24" y="28" width="12" height="10" rx="1" class="red"/><path d="M26 28v-4a4 4 0 0 1 8 0v4" fill="none" stroke="var(--warn)" stroke-width="1.6"/>
+      <text x="42" y="38" class="b">Root only</text><text x="114" y="38" class="m">/etc/&lt;app&gt;</text>
+      <path class="doc" d="M24 58h22l8 8v28H24z"/><rect x="27" y="72" width="24" height="12" class="hi"/><text x="39" y="81" text-anchor="middle" class="dk" style="font-size:9px;font-weight:700">ID</text>
+      <text x="64" y="72" class="b">vault.env</text><text x="64" y="88" class="m">the Secret ID</text>
+      <path class="doc" d="M24 112h22l8 8v28H24z"/><text x="64" y="126">secret-id.accessor</text><text x="64" y="142" class="m">to revoke it later</text>
+      <path class="doc" d="M24 166h22l8 8v28H24z"/><text x="64" y="180">&lt;app&gt;.service</text><text x="64" y="196" class="m">the systemd unit</text>
+      <rect x="206" y="14" width="184" height="214" rx="4" class="zone"/>
+      <text x="220" y="38" class="b">App account</text>
+      <path class="doc" d="M220 58h22l8 8v28H220z"/><text x="260" y="70">application-vault</text><text x="260" y="85">.properties</text><text x="260" y="100" class="m">no secrets</text>
+      <path class="doc" d="M220 130h22l8 8v28H220z"/><text x="260" y="146">start.sh</text><text x="260" y="162" class="m">checks, then exec</text>
+      <path class="ln" d="M60 230v52"/><path d="M60 288l-5-8h10z" fill="var(--ink)"/><text x="68" y="274" class="m">reads as root</text>
+      <rect x="10" y="290" width="120" height="44" rx="4" class="box"/><text x="70" y="317" text-anchor="middle" class="b">systemd</text>
+      <path class="ln" d="M130 312h126"/><path d="M262 312l-8-5v10z" fill="var(--ink)"/><text x="196" y="304" text-anchor="middle" class="m">env only</text>
+      <rect x="264" y="290" width="126" height="44" rx="4" class="box"/><text x="327" y="309" text-anchor="middle" class="b">JVM</text><text x="327" y="325" text-anchor="middle" class="m">app user</text>
+      <path class="no" d="M300 290V256H150V230"/><text x="228" y="249" text-anchor="middle" class="red" style="font-size:12px">can't open vault.env</text>
+      <text x="200" y="362" text-anchor="middle" class="m">Secret ID reaches Java only through its environment</text>
+    </svg>
+  </div>
+
+  <h3 class="dh">4. start.sh: three checks, then hand over</h3>
+  <div class="fs">
+    <svg viewBox="0 0 400 352" role="img" aria-label="start.sh checks it was started by systemd, that the Secret ID is present and that the properties file is readable, exiting 64 or 78 otherwise, then execs Java">
+      <rect x="20" y="10" width="190" height="40" rx="20" class="box"/><text x="115" y="35" text-anchor="middle">systemd starts start.sh</text>
+      <g id="ss"></g>
+      <rect x="20" y="290" width="190" height="44" rx="4" class="hi"/><text x="115" y="310" text-anchor="middle" class="b dk">exec java</text><text x="115" y="326" text-anchor="middle" class="dk" style="font-size:12px">systemd supervises the JVM</text>
+    </svg>
+  </div>
+  <p class="small mute">Exits 64 and 78 are configuration errors, so the unit doesn't retry them.</p>
+
+  <h3 class="dh">5. When the app crashes: the lifetime decision, live</h3>
+  <div class="ctrl"><span class="seg" role="group" aria-label="Secret ID lifetime"><button type="button" data-p="long" aria-pressed="true">Long-lived, host-bound</button><button type="button" data-p="short" aria-pressed="false">5 minutes, single use</button></span><button type="button" id="crashbtn">Crash the app</button></div>
+  <div class="crash" id="crash"></div>
+  <p class="stepcap" id="ccap" aria-live="polite">Pick a lifetime, then crash the app.</p>
+
+  <h3 class="dh">6. Spring settings that matter</h3>
+  <div class="kv">
+    <code>app-role.secret-id=${APP_VAULT_SECRET_ID}</code><span>Filled from the environment systemd provides</span>
+    <code>database.static-role=true</code><span>Reads <code>static-creds</code>, not <code>creds</code></span>
+    <code>fail-fast=true</code><span>A bad login stops startup</span>
+    <code>session.lifecycle.enabled=true</code><span>Keeps the periodic token renewed</span>
+    <code>hikari.max-lifetime=20m</code><span>Shorter than the rotation period</span>
+  </div>
+  <p class="small mute">Prefix: <code>spring.cloud.vault.</code> (the last one is <code>spring.datasource.</code>). The pool-refresh listener and retry still go in the app code.</p>
+
+  <h3 class="dh">7. Before UAT: prove it in DEV</h3>
+  <ul class="chk" id="chk"></ul>
+  <p class="small mute" id="chkn"></p>
+  <div class="call"><b>Core idea</b>Deploy time hands each host a fresh Vault login, and every file, check and unit in the design exists to protect that one login.</div>
+</section>
+
+<style>
 dl.words{margin:0}dl.words dt{font-weight:700;margin-top:12px}dl.words dd{margin:2px 0 0}
 .box{background:var(--plane);padding:16px 18px;border-left:6px solid var(--warn);border-radius:0}
 details{border:1.5px solid var(--line);padding:12px 16px;margin:16px 0}summary{cursor:pointer;font-weight:700;min-height:28px}
@@ -401,5 +512,59 @@ document.getElementById('copy').addEventListener('click',async()=>{
 });
 }
 </script>
+<script>
+{
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const T=[
+ ['Check','settings','Check the settings and that the issuer token is on the gateway.'],
+ ['Remember','old ID','Read the accessor of the Secret ID installed now.'],
+ ['Mint','new ID','Create a new Secret ID bound to this host’s IP, tagged with host and release for the audit log.'],
+ ['Write','vault.env','Write vault.env (root only) and the new accessor.'],
+ ['Install','unit','Install the properties, start.sh and the systemd unit; stop a nohup copy once.'],
+ ['Health','UP?','Restart the unit and wait for /actuator/health to report UP, database included.'],
+ ['Revoke','old ID','Only now, revoke the previous Secret ID by its accessor.']
+];
+const tr=document.getElementById('track'),tc=document.getElementById('tcap'),fb=document.getElementById('tfail'),tp=document.getElementById('tplay');
+tr.innerHTML=T.map((t,i)=>'<li><b>'+(i+1)+'</b>'+t[0]+'<br>'+t[1]+'</li>').join('');
+let ti=-1,fail=false,tt=0;
+function tdraw(){tr.querySelectorAll('li').forEach((li,i)=>{li.className='';
+ if(fail&&i===5&&ti>=5)li.className='fail';else if(fail&&i===6&&ti>=6)li.className='skip';else if(i===ti)li.className='on';else if(i<ti)li.className='done';});
+ if(ti<0){tc.textContent='Press Play, or Next to go one step at a time.';return;}
+ tc.textContent=fail&&ti===5?'Health check fails: the deploy stops here.':fail&&ti===6?'Step 7 never runs, so the previous Secret ID stays valid while you investigate.':T[ti][2];}
+function tstop(){clearInterval(tt);tt=0;tp.textContent='Play';}
+function tgo(d){ti=Math.max(-1,Math.min(6,ti+d));tdraw();if(ti>=6)tstop();}
+document.getElementById('tnext').addEventListener('click',()=>{tstop();if(ti>=6)ti=-1;tgo(1);});
+document.getElementById('tback').addEventListener('click',()=>{tstop();tgo(-1);});
+tp.addEventListener('click',()=>{if(tt){tstop();return;}if(ti>=6)ti=-1;tgo(1);tt=setInterval(()=>tgo(1),1800);tp.textContent='Pause';});
+fb.addEventListener('click',()=>{fail=!fail;fb.setAttribute('aria-pressed',String(fail));fb.textContent=fail?'Back to a healthy deploy':'What if the health check fails?';tdraw();});
+tdraw();
+
+const SS=[['Run by systemd?','exit 64','use systemctl'],['Secret ID set?','exit 78','redeploy via AAP'],['Properties readable?','exit 78','redeploy via AAP']];
+document.getElementById('ss').innerHTML=SS.map((s,i)=>{const y=70+i*72;
+ return '<path class="ln" d="M115 '+(y-20)+'v18"/><path d="M115 '+y+'l-5-8h10z" fill="var(--ink)"/>'+
+ '<rect x="20" y="'+y+'" width="190" height="44" rx="4" class="box"/><text x="115" y="'+(y+27)+'" text-anchor="middle" class="b">'+s[0]+'</text>'+
+ '<path class="no" d="M210 '+(y+22)+'h42"/><text x="231" y="'+(y+15)+'" text-anchor="middle" class="m">no</text>'+
+ '<rect x="256" y="'+y+'" width="130" height="44" rx="4" class="box" style="stroke:var(--warn)"/><text x="321" y="'+(y+19)+'" text-anchor="middle" class="b red">'+s[1]+'</text><text x="321" y="'+(y+35)+'" text-anchor="middle" class="m">'+s[2]+'</text>'+
+ '<text x="124" y="'+(y+60)+'" class="m">yes</text>';}).join('')+'<path class="ln" d="M115 '+(70+2*72+44)+'v'+(290-(70+2*72+44)-2)+'"/><path d="M115 290l-5-8h10z" fill="var(--ink)"/>';
+
+const C={long:[['Crash','JVM exits','bad'],['Restart 1','after 15 s','good','Login with the same Secret ID works: back up, nobody paged.']],
+ short:[['Crash','JVM exits','bad'],['Restart 1','login refused','bad'],['Restart 2','login refused','bad'],['Restart 3','login refused','bad'],['Unit stops','limit: 3 tries','bad','The Secret ID expired and was used once. Re-run the AAP job for this host.']]};
+let prof='long',ct=[];
+const cr=document.getElementById('crash'),cc=document.getElementById('ccap');
+document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{prof=b.dataset.p;document.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));cr.innerHTML='';cc.textContent='Now crash the app.';}));
+document.getElementById('crashbtn').addEventListener('click',()=>{ct.forEach(clearTimeout);ct=[];const seq=C[prof];
+ cr.innerHTML=seq.map(s=>'<div><b>'+s[0]+'</b>'+s[1]+'</div>').join('');cc.textContent='';
+ const boxes=cr.querySelectorAll('div');
+ seq.forEach((s,i)=>{ct.push(setTimeout(()=>{boxes[i].classList.add('on',s[2]);if(s[3])cc.textContent=s[3];},still?0:i*750));});});
+
+const K=['Fresh deploy: health is UP; vault.env is root 0600 and the app user can’t read it','systemctl restart: works with a long-lived Secret ID; stops after 3 tries with a 5-minute one','Reboot: same result as the restart test','Forced rotation: the app keeps working','Second deploy: the previous Secret ID is revoked (one per host in Vault)','Running start.sh by hand is refused (exit 64)','Issuer token near expiry: the renewal job fails and alerts','AAP job output contains no Secret ID or token'];
+let saved=[];try{saved=JSON.parse(localStorage.getItem('vault-note-chk')||'[]');}catch(e){}
+const ck=document.getElementById('chk'),cn=document.getElementById('chkn');
+ck.innerHTML=K.map((k,i)=>'<li><input type="checkbox" id="k'+i+'"'+(saved[i]?' checked':'')+'><label for="k'+i+'">'+k+'</label></li>').join('');
+const cnt=()=>{const v=[...ck.querySelectorAll('input')].map(x=>x.checked);cn.textContent=v.filter(Boolean).length+' of '+K.length+' checked (kept in this browser only).';try{localStorage.setItem('vault-note-chk',JSON.stringify(v));}catch(e){}};
+ck.addEventListener('change',cnt);cnt();
+}
+</script>
+
 </body>
 </html>
