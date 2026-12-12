@@ -77,17 +77,6 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
 .sim h4{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;font-size:20px;margin:0 0 4px}
 .sw{display:inline-flex;align-items:center;gap:8px;font-size:15px;min-height:44px;cursor:pointer}
 .sw input{width:20px;height:20px;accent-color:var(--acc)}
-.simgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0 10px}
-.sbox{background:var(--plane);border-radius:8px;padding:10px 12px}
-.sbox b{display:block;font-size:12px;letter-spacing:.05em;color:var(--mute);font-weight:600}
-.big{font-family:"Libre Caslon Text",Georgia,serif;font-size:34px;line-height:1.1;margin:2px 0 6px;transition:color .3s}
-.big.stale{color:var(--warn)}.big.fresh{color:var(--acc)}
-.bar{height:8px;background:var(--plane2);border-radius:4px;overflow:hidden;margin:4px 0 6px}.bar i{display:block;height:100%;background:var(--acc);transition:width .5s linear}
-.slots{display:flex;gap:6px;margin:4px 0 6px}.slots span{flex:1;min-width:0;height:34px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;background:var(--plane2);color:var(--mute)}
-.slots span.ok{background:var(--hi);color:var(--hiink)}.slots span.bad{background:var(--warn);color:var(--bg)}.slots span.new{animation:pop .4s}
-.slog{list-style:none;padding:0;margin:0;font:13.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;min-height:150px}
-.slog li{padding:4px 8px;border-left:3px solid var(--line);margin-bottom:3px;animation:pop .35s}
-.slog li.rot{border-color:var(--ink)}.slog li.read{border-color:var(--acc)}.slog li.ok{border-color:var(--acc);color:var(--acc)}.slog li.bad{border-color:var(--warn);color:var(--warn)}
 .rules{counter-reset:r;list-style:none;padding:0;margin:0 0 16px}
 .rules li{counter-increment:r;position:relative;padding:10px 12px 10px 48px;background:var(--plane);margin-bottom:8px}
 .rules li::before{content:counter(r);position:absolute;left:12px;top:9px;width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--bg);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
@@ -112,7 +101,19 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
 .chain li{font-size:14.5px;padding:8px 12px;border:1.5px solid var(--acc);border-radius:20px}
 .chain li+li::before{content:"→";margin-right:8px;color:var(--mute)}
 .chain li.k{background:var(--hi);color:var(--hiink);border-color:var(--hi);font-weight:600}
-@media(max-width:600px){.clocks,.resp,.two,.opts,.simgrid{grid-template-columns:minmax(0,1fr)}}
+#rt{width:100%;max-width:680px;height:auto;display:block;margin:4px auto 0;background:var(--plane);border-radius:8px}
+#rt text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
+#rt .lab{font-size:11.5px;font-weight:600}#rt .ax{font-size:10.5px;fill:var(--mute)}
+#rt .seg-t{font-size:11px;font-weight:700}
+#rt .v1{fill:#c9d3d6}#rt .v2{fill:var(--hi)}#rt .v3{fill:var(--acc)}#rt .v3+text,#rt text.on3{fill:var(--bg)}
+#rt .stale{fill:var(--warn);opacity:.22}
+#rt .evl{stroke:var(--mute);stroke-width:1;stroke-dasharray:3 3}
+#rt .ev{opacity:0;transition:opacity .3s}#rt .ev.on{opacity:1}
+#rt .cur .evl{stroke:var(--ink);stroke-dasharray:none}#rt .cur text{fill:var(--ink);font-weight:700}
+#rt .head{stroke:var(--ink);stroke-width:1.5}
+#rt .x{stroke:#fff;stroke-width:1.8}
+.seg{display:inline-flex;flex-wrap:wrap;border:1.5px solid var(--ink)}.seg button{border:0;border-radius:0;min-height:40px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+@media(max-width:600px){.clocks,.resp,.two,.opts{grid-template-columns:minmax(0,1fr)}}
 </style>
 <header>
   <p class="meta">Explainer · rewritten 12 December 2026 · Sources: <a href="https://github.com/byte-oasis/vault-database-poc">vault-database-poc</a>, Spring Vault 4.1.2 and Spring Cloud Vault 5.1.0 source</p>
@@ -163,16 +164,13 @@ password        ••••••••
   </div>
   <p>The timer covers scheduled rotations; the retry covers forced ones. Hikari asks for credentials on every new connection, so the pool itself is never restarted, and old connections are replaced with the new password as they reach <code>max-lifetime</code>.</p>
 
-  <div class="sim" id="sim">
-    <h4>Try it: a live rotation</h4>
-    <p class="small mute">Vault rotates every 12 simulated seconds; the app opens a new connection every 3. Switch the re-reading off to see what Spring Cloud Vault alone does.</p>
-    <div class="ctrl"><button type="button" id="simplay">Pause</button><button type="button" id="simforce">Force a rotation</button><label class="sw"><input type="checkbox" id="simon" checked> App re-reads Vault</label></div>
-    <div class="simgrid">
-      <div class="sbox"><b>VAULT</b><div class="big" id="sV">v1</div><div class="bar"><i id="sTtl" style="width:100%"></i></div><span class="small" id="sTtlT"></span></div>
-      <div class="sbox"><b>APP HOLDS</b><div class="big fresh" id="sA">v1</div><span class="small" id="sNext"></span></div>
-      <div class="sbox"><b>NEW CONNECTIONS</b><div class="slots" id="sPool"></div><span class="small" id="sStat"></span></div>
-    </div>
-    <ol class="slog" id="sLog" aria-live="polite"></ol>
+  <div class="sim" id="rot">
+    <h4>Watch it: one scheduled and one forced rotation</h4>
+    <p class="small mute">Read it top to bottom: the password in Vault, the password the app holds, and each pooled connection, coloured by the password it logged in with. Time runs left to right (not to scale).</p>
+    <div class="ctrl"><span class="seg" role="group" aria-label="Which app"><button type="button" data-m="on" aria-pressed="true">With the starter</button><button type="button" data-m="off" aria-pressed="false">Spring Cloud Vault alone</button></span></div>
+    <svg id="rt" viewBox="0 0 400 252" role="img" aria-label="Timeline: Vault's password changes from v1 to v2 to v3; the app's held password follows shortly after; connections opened after each change use the new password, and a connection with the old password is refused once and retried"></svg>
+    <p class="stepcap" id="rcap" aria-live="polite"></p>
+    <div class="ctrl"><button type="button" id="rback">Back</button><button type="button" id="rnext">Next</button><button type="button" id="rplay">Play</button><span class="small mute" id="rn"></span></div>
   </div>
   <div class="call"><b>Core idea</b>Vault changes the password without telling anyone, so the app asks again: just after each rotation, and whenever the database refuses it.</div>
 </section>
@@ -267,33 +265,77 @@ const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const whenVisible=(el,fn)=>{if(!('IntersectionObserver' in window)){fn(true);return;}const io=new IntersectionObserver(es=>es.forEach(e=>fn(e.isIntersecting)),{threshold:.35});io.observe(el);};
 const $=id=>document.getElementById(id);
 
-/* ---------- Rotation simulator ---------- */
+/* ---------- Rotation timeline ---------- */
 {
-const PERIOD=12,AFTER=2,EVERY=3,MINRE=3;
-let S,timer=0,run=true,visible=false;
-const reset=()=>{S={t:0,v:1,ttl:PERIOD,a:1,next:PERIOD+AFTER,last:0,on:$('simon').checked,pool:[1,1,1,1],idx:0,refused:0,log:[]};if(!S.on)S.next=Infinity;};
-const log=(m,c)=>{S.log.unshift(['t='+String(S.t).padStart(2,' ')+'s  '+m,c]);S.log=S.log.slice(0,6);};
-const rotate=forced=>{S.v++;S.ttl=PERIOD;log((forced?'Forced rotation':'Vault rotates')+' → v'+S.v,'rot');};
-const read=why=>{S.a=S.v;S.last=S.t;S.next=S.t+S.ttl+AFTER;log(why+': app now holds v'+S.a,'read');};
-const connect=()=>{let r;
- if(S.a===S.v){r='ok';log('New connection with v'+S.a+': OK','ok');}
- else if(S.on&&S.t-S.last>=MINRE){log('New connection with v'+S.a+': refused (28P01)','bad');read('Re-read after refusal');log('Retry with v'+S.a+': OK','ok');r='ok';}
- else{S.refused++;r='bad';log('New connection with v'+S.a+': refused (28P01)'+(S.on?'':', nothing re-reads'),'bad');}
- S.pool[S.idx]=r==='ok'?S.a:'x';S.lastSlot=S.idx;S.idx=(S.idx+1)%4;};
-const tick=()=>{S.t++;S.ttl--;if(S.ttl<=0)rotate(false);if(S.on&&S.t>=S.next)read('Scheduled re-read (ttl + 2 s)');if(S.t%EVERY===0)connect();draw();};
-const draw=()=>{
- $('sV').textContent='v'+S.v;$('sTtl').style.width=(S.ttl/PERIOD*100)+'%';$('sTtlT').textContent='next rotation in '+S.ttl+' s';
- const A=$('sA');A.textContent='v'+S.a;A.className='big '+(S.a===S.v?'fresh':'stale');
- $('sNext').textContent=S.on?('next re-read in '+Math.max(0,S.next-S.t)+' s'):'never re-reads';
- $('sPool').innerHTML=S.pool.map((p,k)=>'<span class="'+(p==='x'?'bad':(p===S.v?'ok':''))+(k===S.lastSlot?' new':'')+'">'+(p==='x'?'✕':'v'+p)+'</span>').join('');
- $('sStat').textContent=S.refused+' refused for good';
- $('sLog').innerHTML=S.log.map(([m,c])=>'<li class="'+c+'">'+m.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</li>').join('');};
-const sync=()=>{clearInterval(timer);timer=0;if(run&&visible)timer=setInterval(tick,still?1000:650);$('simplay').textContent=run?'Pause':'Play';};
-$('simplay').addEventListener('click',()=>{run=!run;sync();});
-$('simforce').addEventListener('click',()=>{rotate(true);draw();});
-$('simon').addEventListener('change',e=>{S.on=e.target.checked;S.next=S.on?S.t+1:Infinity;log(S.on?'Re-reading switched on':'Re-reading switched off',S.on?'read':'bad');draw();});
-reset();log('Startup: app reads v1, ttl 12 s','read');draw();
-whenVisible($('sim'),v=>{visible=v;sync();});
+const X=t=>100+t*(290/60);
+const VAULT=[[0,20,1],[20,40,2],[40,60,3]];
+const M={
+ on:{app:[[0,22,1],[22,46.4,2],[46.4,60,3]],
+  conns:[[0,2,34,1],[0,34,60,2],[1,4,46,1],[1,46.4,60,3],[2,10,60,1],[3,26,60,2]],
+  refused:[[1,46,'refused, then retried']],
+  ev:[[0,'startup','Startup: the app reads static-creds and gets v1, plus ttl: how long until the next rotation.'],
+   [4,'','Hikari opens its connections. Each one logs in to PostgreSQL with v1, the password the app holds.'],
+   [20,'rotation','Vault rotates: v2 is now the password in Vault and in PostgreSQL. The open connections are not touched: PostgreSQL checks a password only at login.'],
+   [22,'+2 s','ttl + 2 s: the app reads Vault again and now holds v2. The red sliver is the 2 seconds it held an old password; no connection was opened in it.'],
+   [26,'','A new connection is needed. It logs in with v2 and works.'],
+   [34,'','The oldest connection reaches max-lifetime and closes. Its replacement logs in with v2.'],
+   [40,'forced','Someone forces a rotation: Vault and PostgreSQL now have v3. The app still holds v2 and is not due to read Vault yet (red band).'],
+   [50,'','A connection retires and its replacement tries v2: refused (28P01). The app reads Vault at once, gets v3, and retries once: it logs in.'],
+   [60,'','Result: every connection opened after a rotation used the new password, and no open connection was ever disturbed.']]},
+ off:{app:[[0,60,1]],
+  conns:[[0,2,34,1],[1,4,46,1],[2,10,60,1]],
+  refused:[[3,26,'refused'],[0,34,'refused'],[1,46,'refused']],
+  ev:[[0,'startup','Startup: the app reads static-creds and gets v1. This is the only time it will read it.'],
+   [4,'','Hikari opens its connections with v1.'],
+   [20,'rotation','Vault rotates to v2. Open connections keep working, so nothing looks wrong yet.'],
+   [22,'','Nothing reads Vault again: the static role has no lease, so Spring schedules no refresh. The app holds v1 for good (red band).'],
+   [26,'','A new connection is needed. It tries v1: refused (28P01).'],
+   [34,'','The oldest connection reaches max-lifetime. Its replacement tries v1: refused. The pool is shrinking.'],
+   [40,'forced','A forced rotation (v3) changes nothing for this app: it is already behind.'],
+   [46,'','Another replacement: refused. Only connections opened before the first rotation still work.'],
+   [60,'','Result: once the old connections retire, the pool is empty and the app cannot reach the database until it is restarted.']]}
+};
+const svg=$('rt'),cap=$('rcap'),num=$('rn'),playB=$('rplay');
+let mode='on',k=0,head=0,raf=0,timer=0,playing=false;
+const bar=(x0,x1,y,h,v,txt)=>'<rect class="v'+v+'" x="'+X(x0).toFixed(1)+'" y="'+y+'" width="'+(X(x1)-X(x0)).toFixed(1)+'" height="'+h+'" rx="3"/>'+(X(x1)-X(x0)>22?'<text class="seg-t'+(v===3?' on3':'')+'" x="'+(X(x0)+5).toFixed(1)+'" y="'+(y+h/2+4)+'">'+txt+'</text>':'');
+function build(){
+ const d=M[mode];let g='';
+ g+='<text class="lab" x="8" y="53">Vault and</text><text class="lab" x="8" y="66">PostgreSQL</text><text class="lab" x="8" y="96">App holds</text>';
+ g+='<text class="lab" x="8" y="128">Connections</text><text class="ax" x="8" y="142">in the pool</text>';
+ g+='<clipPath id="rtc"><rect id="rtcr" x="0" y="0" width="100" height="252"/></clipPath><g clip-path="url(#rtc)">';
+ VAULT.forEach(([a,b,v])=>g+=bar(a,b,44,22,v,'v'+v));
+ d.app.forEach(([a,b,v])=>g+=bar(a,b,80,22,v,'v'+v));
+ // stale bands: app version != vault version
+ const cuts=[...new Set([...VAULT,...d.app].flatMap(r=>[r[0],r[1]]))].sort((a,b)=>a-b);
+ let prev=false;
+ for(let i=0;i<cuts.length-1;i++){const t=(cuts[i]+cuts[i+1])/2,vv=VAULT.find(s=>t>=s[0]&&t<s[1])[2],av=d.app.find(s=>t>=s[0]&&t<s[1])[2];if(vv!==av){const w=X(cuts[i+1])-X(cuts[i]);g+='<rect class="stale" x="'+X(cuts[i]).toFixed(1)+'" y="78" width="'+w.toFixed(1)+'" height="26"/>'+(w>60&&!prev?'<text class="ax" x="'+(X(cuts[i])+6).toFixed(1)+'" y="95" style="fill:var(--warn);font-weight:600">old password: v'+av+'</text>':'');}prev=vv!==av;}
+ d.conns.forEach(([r,a,b,v])=>g+=bar(a,b,120+r*24,18,v,'v'+v));
+ d.refused.forEach(([r,t,l])=>{const x=X(t),y=129+r*24;g+='<circle cx="'+x.toFixed(1)+'" cy="'+y+'" r="7" fill="var(--warn)"/><path class="x" d="M'+(x-3)+' '+(y-3)+'l6 6M'+(x+3)+' '+(y-3)+'l-6 6"/>'+(mode==='off'?'<text class="ax" x="'+(x+10).toFixed(1)+'" y="'+(y+4)+'" style="fill:var(--warn)">28P01</text>':'');});
+ g+='</g>';
+ d.ev.forEach(([t,l],i)=>{if(!l)return;g+='<g class="ev" data-i="'+i+'"><line class="evl" x1="'+X(t)+'" y1="30" x2="'+X(t)+'" y2="216"/><text class="ax" x="'+X(t)+'" y="'+(i%2?24:14)+'" text-anchor="'+(t===0?'start':'middle')+'">'+l+'</text></g>';});
+ g+='<line class="head" id="rth" x1="100" y1="30" x2="100" y2="218"/>';
+ g+='<text class="ax" x="100" y="234">time →</text><text class="ax" x="390" y="234" text-anchor="end">not to scale</text>';
+ svg.innerHTML=g;
+}
+function setHead(t){head=t;const x=X(t);$('rtcr').setAttribute('width',x.toFixed(1));const h=$('rth');h.setAttribute('x1',x);h.setAttribute('x2',x);
+ const d=M[mode];svg.querySelectorAll('.ev').forEach(e=>{const i=+e.dataset.i;e.classList.toggle('on',d.ev[i][0]<=t+1e-6);e.classList.toggle('cur',i===k);});}
+function go(i,animate=true){
+ const d=M[mode];k=Math.max(0,Math.min(d.ev.length-1,i));
+ cap.textContent=d.ev[k][2];num.textContent='Step '+(k+1)+' of '+d.ev.length;
+ const target=d.ev[k][0];cancelAnimationFrame(raf);
+ if(!animate||still||target<head){setHead(target);return;}
+ const from=head,t0=performance.now(),dur=Math.max(300,(target-from)*90);
+ const f=t=>{const q=Math.max(0,Math.min(1,(t-t0)/dur));setHead(from+(target-from)*q);if(q<1)raf=requestAnimationFrame(f);};raf=requestAnimationFrame(f);
+}
+const stop=()=>{playing=false;clearTimeout(timer);playB.textContent='Play';};
+const loop=()=>{if(!playing)return;if(k>=M[mode].ev.length-1){stop();return;}go(k+1);timer=setTimeout(loop,still?3500:3800);};
+playB.addEventListener('click',()=>{if(playing){stop();return;}playing=true;playB.textContent='Pause';if(k>=M[mode].ev.length-1){head=0;go(0,false);}timer=setTimeout(loop,600);});
+$('rnext').addEventListener('click',()=>{stop();go(k+1);});
+$('rback').addEventListener('click',()=>{stop();go(k-1,false);});
+document.querySelectorAll('#rot .seg button').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('#rot .seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));mode=b.dataset.m;stop();build();head=0;go(0,false);}));
+build();go(0,false);
+let auto=false;whenVisible($('rot'),v=>{if(v&&!auto&&!still){auto=true;playing=true;playB.textContent='Pause';timer=setTimeout(loop,900);}if(!v&&playing)stop();});
 }
 
 /* ---------- Token chart ---------- */
