@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>App, Vault and database</title>
+<title>Vault rotation and token, for a Spring Boot app</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Caslon+Text:wght@400;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a central bank bulletin for an engineering change: calm, exact, the finding first.
-   IDEA: a printed technical bulletin whose figures move: each key point gets one live diagram.
-   PICTURE: the app, Vault and PostgreSQL as three stations with the password travelling between them.
+/* VOICE: a technical bulletin: calm, exact, the mechanism first.
+   IDEA: two clocks (the password's and the token's), each with one live figure.
+   PICTURE: a password that changes on a schedule, and a token whose time keeps being topped up.
    COLOUR and TYPE: white and ink, one deep teal for "works / new", red only for a refusal; Libre Caslon titles, Inter text.
    LAYOUT: one reading column, figures on soft planes, the core idea repeated as a teal rule at each section's end. */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e6ecec);--mute:light-dark(#5a6168,#98a5a7);
@@ -55,142 +55,17 @@ header{padding:56px 0 8px}.meta{font-size:14px;color:var(--mute);margin:0 0 10px
 .core small{display:block;font-size:12px;letter-spacing:.06em;color:var(--acc);font-weight:600;margin-bottom:4px}
 .core p{font-family:"Libre Caslon Text",Georgia,serif;font-size:clamp(24px,4vw,32px);line-height:1.2;margin:0;text-wrap:balance}
 .core mark{background:var(--hi);color:var(--hiink);padding:0 6px}
-.heroanim{margin:0 0 22px;background:var(--plane);padding:10px 10px 12px;border-radius:10px}
-.heroanim svg{width:100%;max-width:560px;height:auto;display:block;margin:0 auto;color:var(--ink)}
-.heroanim text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
-.heroanim .tt{font-size:15px;font-weight:600}.heroanim .ts{font-size:13px;fill:var(--mute)}
-.heroanim .nd{fill:var(--bg);stroke:var(--ink);stroke-width:1.5;transition:fill .3s}
-.heroanim .hot .nd{fill:var(--hi)}.heroanim .hot text{fill:var(--hiink)}
-.heroanim .ring{fill:none;stroke:var(--acc);stroke-width:2;stroke-dasharray:6 6;transform-box:fill-box;transform-origin:center;opacity:0}
-.heroanim .ring.on{opacity:1;animation:spin 1.4s linear}
-.heroanim figcaption{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 6px 0;font-size:15px;min-height:52px}.heroanim figcaption button{flex:none}
-#hpk rect{fill:var(--acc)}#hpk text{fill:#fff;font-size:13px;font-weight:600}#hpk.rot rect{fill:var(--warn)}
-.htrail{fill:none;stroke:var(--acc);stroke-width:1.5;stroke-dasharray:4 4;opacity:.6}
 nav.toc{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;padding:0 0 22px}nav.toc a{color:var(--ink);text-decoration-color:var(--acc)}
-</style>
-<header>
-  <p class="meta">Explainer · 7 December 2026, rewritten 9 December · Sources: <a href="https://github.com/byte-oasis/vault-database-poc">vault-database-poc</a>, the Spring Cloud Vault 5.1.0 and Spring Vault 4.1.2 source, and what DEV showed</p>
-  <h1>How a Spring Boot app keeps its database password in step with Vault</h1>
-  <p class="lede">For engineers moving an app's PostgreSQL credentials into a HashiCorp Vault static role. Only the app, Vault and the database are covered here; how the app is built and deployed is left out.</p>
-  <div class="core" role="note"><small>CORE IDEA</small><p>The app <mark>asks Vault</mark> for the database password, and asks again whenever Vault changes it.</p></div>
-  <figure class="heroanim">
-    <svg id="hero" viewBox="0 0 400 250" role="img" aria-label="Looping animation: the app asks Vault for the password, connects to PostgreSQL, Vault rotates the password, and the app asks again">
-      <g class="hn" data-n="A"><rect class="nd" x="6" y="116" width="150" height="84" rx="10"/><text x="81" y="150" text-anchor="middle" class="tt" style="font-size:14px">Spring Boot app</text><text x="81" y="174" text-anchor="middle" class="ts" id="hA">holds: —</text></g>
-      <g class="hn" data-n="V"><rect class="nd" x="236" y="10" width="154" height="88" rx="10"/>
-        <circle cx="278" cy="54" r="19" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M278 40v8M292 54h-8M278 68v-8M264 54h8" stroke="currentColor" stroke-width="1.5"/>
-        <circle class="ring" id="hring" cx="278" cy="54" r="28"/>
-        <text x="344" y="48" text-anchor="middle" class="tt">Vault</text><text x="344" y="70" text-anchor="middle" class="ts" id="hV">password v1</text></g>
-      <g class="hn" data-n="D"><path class="nd" d="M262 160v60a53 11 0 0 0 106 0v-60"/><ellipse class="nd" cx="315" cy="160" rx="53" ry="11"/>
-        <text x="315" y="196" text-anchor="middle" class="tt">PostgreSQL</text><text x="315" y="216" text-anchor="middle" class="ts" id="hD">password v1</text></g>
-      <path class="htrail" id="htrail" d=""/>
-      <g id="hpk" opacity="0"><rect id="hpkr" x="0" y="-12" height="24" rx="12"/><text id="hpkt" x="0" y="4.5" text-anchor="middle"></text></g>
-    </svg>
-    <figcaption><span id="hcap" aria-live="polite"></span><button type="button" id="hpause">Pause</button></figcaption>
-  </figure>
-</header>
-<nav class="toc" aria-label="Sections">
-  <a href="#shift">The big shift</a><a href="#picture">Picture it</a><a href="#remember">Three things to remember</a><a href="#loop">Old vs new</a><a href="#code">Under the hood</a><a href="#use">Switch it on</a><a href="#words">Words you need</a><a href="#watch">Watch out</a><a href="#check">Check yourself</a><a href="#mine">My explanation</a><a href="#gaps">Open gaps</a>
-</nav>
-
-<style>
-.shift{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px;background:var(--line);border:2px solid var(--line)}
-.shift div{background:var(--bg);padding:14px 16px}.shift b{display:block;font-size:13px;color:var(--mute);font-weight:500}
-.shift .new{background:var(--plane)}
-@media(max-width:600px){.shift{grid-template-columns:minmax(0,1fr)}}
-</style>
-<section id="shift">
-  <h2>The big shift</h2>
-  <div class="shift">
-    <div><b>Old</b>The database password is written in the app's YAML and stays the same for as long as the app runs.</div>
-    <div class="new"><b>New</b>The app reads the current password from Vault and follows each rotation without restarting.</div>
-    <div><b>Why</b>Vault changes the password on a schedule, so a leaked password soon stops working and no one needs to know it.</div>
-    <div><b>Sign you're still in the old way</b>Restarting the app is how it picks up a new database password.</div>
-  </div>
-  <div class="call"><b>Core idea</b>The app asks Vault for the password, so nothing in the app's files holds it anymore.</div>
-</section>
-
-<style>
-.scenes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin:0 0 20px}
-.scene{background:var(--plane);padding:10px 10px 4px;margin:0}.scene svg{width:100%;height:auto;display:block;color:var(--ink)}
-.scene figcaption{font-size:14px;color:var(--mute);padding:6px 4px}
-.scene text{font:13px Inter,system-ui,sans-serif;fill:var(--ink)}
-table.map{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0}
+.clocks{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:0 0 22px}
+.clock{background:var(--plane);border-radius:10px;padding:14px 16px}
+.clock b{display:block;font-size:12px;letter-spacing:.05em;color:var(--acc);font-weight:600;margin-bottom:4px}
+.clock h3{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;font-size:21px;margin:0 0 6px}
+.clock p{font-size:15px;margin:0}
+table.map{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0 16px}
 table.map th,table.map td{text-align:start;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
 table.map th{font-size:13px;color:var(--mute);font-weight:500}
-.moment{border:2px solid var(--ink);padding:12px 16px;margin:14px 0;font-weight:500}
-@media(max-width:600px){.scenes{grid-template-columns:minmax(0,1fr)}}
-</style>
-<section id="picture">
-  <h2>Picture it</h2>
-  <div class="scenes">
-    <figure class="scene">
-      <svg viewBox="0 0 320 220" role="img" aria-label="Old: the app reads a fixed password from its YAML file and uses it for the database">
-        <path d="M20 30h100l16 16v84H20z" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><path d="M120 30v16h16" fill="none" stroke="var(--ink)" stroke-width="1.5"/>
-        <text x="30" y="54">application.yml</text>
-        <rect x="28" y="66" width="70" height="5" fill="var(--plane2)"/>
-        <rect x="26" y="80" width="94" height="20" fill="var(--warn)" opacity=".18"/><text x="30" y="94">password: s3cret</text>
-        <rect x="28" y="110" width="56" height="5" fill="var(--plane2)"/>
-        <rect x="160" y="40" width="140" height="56" rx="4" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><text x="230" y="73" text-anchor="middle" font-weight="700">Spring Boot app</text>
-        <path d="M136 70h20" stroke="var(--ink)" stroke-width="1.5"/><path d="M158 70l-8-5v10z" fill="var(--ink)"/>
-        <path d="M190 160v38a40 9 0 0 0 80 0v-38" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><ellipse cx="230" cy="160" rx="40" ry="9" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
-        <text x="230" y="192" text-anchor="middle">PostgreSQL</text>
-        <path d="M230 96v52" stroke="var(--ink)" stroke-width="1.5"/><path d="M230 152l-5-8h10z" fill="var(--ink)"/>
-        <text x="20" y="176" style="fill:var(--warn)">same password</text><text x="20" y="194" style="fill:var(--warn)">for years</text>
-      </svg>
-      <figcaption>Old: one password, written down, never changes.</figcaption>
-    </figure>
-    <figure class="scene">
-      <svg viewBox="0 0 320 220" role="img" aria-label="New: the app asks Vault for the password; Vault changes it in the database on a schedule">
-        <rect x="190" y="18" width="110" height="80" rx="8" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
-        <circle cx="245" cy="50" r="16" fill="none" stroke="var(--ink)" stroke-width="1.5"/><path d="M245 38v7M257 50h-7M245 62v-7M233 50h7" stroke="var(--ink)" stroke-width="1.5"/>
-        <text x="245" y="88" text-anchor="middle" font-weight="700">Vault</text>
-        <rect x="20" y="40" width="130" height="56" rx="4" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><text x="85" y="73" text-anchor="middle" font-weight="700">Spring Boot app</text>
-        <path d="M150 58h36" stroke="var(--ink)" stroke-width="1.5"/><path d="M188 58l-8-5v10z" fill="var(--ink)"/><text x="168" y="50" text-anchor="middle" style="font-size:11px">ask</text>
-        <rect x="150" y="72" width="34" height="16" fill="var(--hi)" stroke="var(--hiink)"/><text x="167" y="84" text-anchor="middle" style="fill:var(--hiink);font-size:11px;font-weight:700">pw</text>
-        <path d="M190 160v38a40 9 0 0 0 80 0v-38" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><ellipse cx="230" cy="160" rx="40" ry="9" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/>
-        <text x="230" y="192" text-anchor="middle">PostgreSQL</text>
-        <path d="M262 98a46 46 0 0 1 0 52" fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="4 3"/><path d="M262 152l-3-9 8 3z" fill="var(--mute)"/>
-        <text x="272" y="128" style="font-size:12px;fill:var(--mute)">rotates</text>
-        <path d="M85 96v82h100" fill="none" stroke="var(--ink)" stroke-width="1.5"/><path d="M188 178l-8-5v10z" fill="var(--ink)"/><text x="94" y="170" style="font-size:12px">connect</text>
-      </svg>
-      <figcaption>New: the password lives in Vault and keeps changing.</figcaption>
-    </figure>
-  </div>
-  <p>The app starts, logs in to Vault, reads the current password for its database user and opens a pool of connections. At 02:00 Vault changes that password in PostgreSQL, using its own admin account. The open connections carry on: PostgreSQL doesn't drop sessions when a password changes.</p>
-  <p>The trouble comes with the next new connection. In DEV, with only Spring Cloud Vault, the pool still held the startup password, and every new connection failed with <code>28P01</code> until the app was restarted. With the starter, the app re-reads Vault two seconds after the rotation, so the next connection simply uses the new password.</p>
-  <p class="moment">The moment worth remembering: Vault changes the password without telling anyone. The app has to ask.</p>
-  <table class="map">
-    <thead><tr><th>In the story</th><th>In the code</th></tr></thead>
-    <tbody>
-      <tr><td>Logs in to Vault</td><td>Spring Cloud Vault authentication (AppRole in real environments)</td></tr>
-      <tr><td>Reads the current password</td><td><code>&lt;backend&gt;/static-creds/&lt;role&gt;</code>, returning username, password and <code>ttl</code></td></tr>
-      <tr><td>Pool of connections</td><td>Spring Boot's <code>HikariDataSource</code></td></tr>
-      <tr><td>Vault changes the password</td><td>Static role rotation, run by Vault's database connection user</td></tr>
-      <tr><td>Re-reads two seconds after</td><td><code>CredentialRefreshScheduler</code> in the starter (<code>ttl</code> + 2 s)</td></tr>
-      <tr><td>Next connection uses the new password</td><td><code>VaultCredentialDataSource</code>, used by Hikari for every new connection</td></tr>
-    </tbody>
-  </table>
-  <div class="call"><b>Core idea</b>The app asks Vault for the password, and the asking has to happen again after every rotation.</div>
-</section>
-
-<style>
-.card{border:1px solid var(--line);border-radius:12px;padding:20px 20px 10px;margin:0 0 18px}
-.tag{display:inline-block;font-size:12px;letter-spacing:.04em;font-weight:600;padding:3px 10px;margin-bottom:10px;border:1.5px solid var(--acc);color:var(--acc);border-radius:12px}.tag.rev{background:var(--warn);border-color:var(--warn);color:var(--bg)}
-.seg{display:inline-flex;flex-wrap:wrap;border:1.5px solid var(--ink)}.seg button{border:0;border-radius:0;min-height:40px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.stage{max-width:520px;margin:10px auto 4px;background:var(--plane);padding:6px}
-#rel{width:100%;height:auto;display:block;color:var(--ink)}
-#rel text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
-#rel .tt{font-size:15px;font-weight:700}#rel .ts{font-size:13px;fill:var(--mute)}
-#rel .nd{fill:var(--bg);stroke:var(--ink);stroke-width:1.5;transition:fill .3s}
-#rel .node.hot .nd{fill:var(--hi)}#rel .node.hot text{fill:var(--hiink)}
-#rel .slot{fill:var(--plane2);stroke:var(--ink);stroke-width:1}#rel .slot.on{fill:var(--bg)}#rel .slot.new{fill:var(--hi)}
-#rel .sv{font-size:12px;font-weight:700}#rel .slot.new+text{fill:var(--hiink)}
-#rel .trail{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 4;opacity:.5}
-#pktr{fill:var(--hi);stroke:var(--hiink);stroke-width:1.2}#pkt.deny #pktr{fill:var(--warn);stroke:var(--warn)}
-#pktt{font-size:13px;font-weight:700;fill:var(--hiink)!important}#pkt.deny #pktt{fill:#fff!important}
-.dots{display:flex;gap:5px;justify-content:center;margin:0 0 10px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--plane2)}.dots i.on{background:var(--ink)}
 .resp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:10px 0 14px}
-.resp div{background:var(--plane);padding:10px 12px}.resp b{display:block;font-size:14px;margin-bottom:6px}
+.resp div{background:var(--plane);padding:10px 12px}.resp>div>b{display:block;font-size:14px;margin-bottom:6px}
 .resp pre{background:var(--bg);margin:0 0 6px;font-size:13px}.resp mark{background:var(--hi);color:var(--hiink)}.resp .x{background:var(--warn);color:var(--bg)}
 .resp p{font-size:14px;margin:0}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:10px 0 14px}
@@ -198,654 +73,205 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
 .col li{background:var(--plane);padding:9px 10px;font-size:14px;line-height:1.35;margin-bottom:22px;position:relative}
 .col li:not(:last-child)::after{content:"↓";position:absolute;left:50%;bottom:-20px;font-weight:700}
 .col li.y{background:var(--hi);color:var(--hiink);font-weight:700}.col li.r{border-left:5px solid var(--warn)}
-@media(max-width:600px){.resp,.two{grid-template-columns:minmax(0,1fr)}}
+.sim{border:1.5px solid var(--acc);border-radius:10px;padding:14px;margin:8px 0 16px}
+.sim h4{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;font-size:20px;margin:0 0 4px}
+.sw{display:inline-flex;align-items:center;gap:8px;font-size:15px;min-height:44px;cursor:pointer}
+.sw input{width:20px;height:20px;accent-color:var(--acc)}
+.simgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0 10px}
+.sbox{background:var(--plane);border-radius:8px;padding:10px 12px}
+.sbox b{display:block;font-size:12px;letter-spacing:.05em;color:var(--mute);font-weight:600}
+.big{font-family:"Libre Caslon Text",Georgia,serif;font-size:34px;line-height:1.1;margin:2px 0 6px;transition:color .3s}
+.big.stale{color:var(--warn)}.big.fresh{color:var(--acc)}
+.bar{height:8px;background:var(--plane2);border-radius:4px;overflow:hidden;margin:4px 0 6px}.bar i{display:block;height:100%;background:var(--acc);transition:width .5s linear}
+.slots{display:flex;gap:6px;margin:4px 0 6px}.slots span{flex:1;min-width:0;height:34px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;background:var(--plane2);color:var(--mute)}
+.slots span.ok{background:var(--hi);color:var(--hiink)}.slots span.bad{background:var(--warn);color:var(--bg)}.slots span.new{animation:pop .4s}
+.slog{list-style:none;padding:0;margin:0;font:13.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;min-height:150px}
+.slog li{padding:4px 8px;border-left:3px solid var(--line);margin-bottom:3px;animation:pop .35s}
+.slog li.rot{border-color:var(--ink)}.slog li.read{border-color:var(--acc)}.slog li.ok{border-color:var(--acc);color:var(--acc)}.slog li.bad{border-color:var(--warn);color:var(--warn)}
+.rules{counter-reset:r;list-style:none;padding:0;margin:0 0 16px}
+.rules li{counter-increment:r;position:relative;padding:10px 12px 10px 48px;background:var(--plane);margin-bottom:8px}
+.rules li::before{content:counter(r);position:absolute;left:12px;top:9px;width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--bg);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+.rules li.r::before{background:var(--warn)}
+#tk{width:100%;max-width:640px;margin-left:auto;margin-right:auto;height:auto;display:block;background:var(--plane);border-radius:8px;margin-top:4px}
+#tk text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
+#tk .ax{font-size:11px;fill:var(--mute)}#tk .grid{stroke:var(--line);stroke-width:1}
+#tk .out{fill:var(--warn);opacity:.14}
+#tk .ttl{fill:none;stroke:var(--acc);stroke-width:2}
+.opts label.rg{display:block;min-height:0;margin:2px 0 6px}
+.opts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 16px;margin:0 0 10px}
+.opts fieldset{border:1px solid var(--line);border-radius:8px;padding:6px 10px 8px;margin:0}
+.opts legend{font-size:13px;color:var(--mute);padding:0 4px}
+.opts label{display:flex;align-items:center;gap:8px;font-size:14.5px;min-height:36px;cursor:pointer}
+.opts input[type=radio]{width:18px;height:18px;accent-color:var(--acc)}
+.opts input[type=range]{width:100%;accent-color:var(--acc)}
+.verdict{font-size:16px;padding:10px 12px;border-left:4px solid var(--acc);background:var(--bg);margin:8px 0 0;min-height:48px}
+.verdict.bad{border-color:var(--warn)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin:6px 0 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 16px;list-style:none;padding:0}
+.chain li{font-size:14.5px;padding:8px 12px;border:1.5px solid var(--acc);border-radius:20px}
+.chain li+li::before{content:"→";margin-right:8px;color:var(--mute)}
+.chain li.k{background:var(--hi);color:var(--hiink);border-color:var(--hi);font-weight:600}
+@media(max-width:600px){.clocks,.resp,.two,.opts,.simgrid{grid-template-columns:minmax(0,1fr)}}
 </style>
-<section id="remember">
-  <h2>Three things to remember</h2>
-
-  <div class="card">
-    <span class="tag">How it works</span>
-    <h3>1. Three parties, and the app always asks.</h3>
-    <p>Pick a moment and step through it. Watch the password versions: in Vault, in the database, held by the app, and on each pooled connection.</p>
-    <div class="ctrl"><span class="seg" role="group" aria-label="Scenario"><button type="button" data-s="start" aria-pressed="true">Startup</button><button type="button" data-s="sched" aria-pressed="false">Scheduled rotation</button><button type="button" data-s="forced" aria-pressed="false">Forced rotation</button></span></div>
-    <div class="stage">
-      <svg id="rel" viewBox="0 0 400 420" role="img" aria-label="Animated exchanges between the Spring Boot app, Vault and PostgreSQL, with password versions on each">
-        <g class="node" data-n="V"><rect class="nd" x="240" y="20" width="140" height="112" rx="8"/>
-          <circle cx="310" cy="56" r="20" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M310 41v8M325 56h-8M310 71v-8M295 56h8" stroke="currentColor" stroke-width="1.5"/>
-          <text x="310" y="100" text-anchor="middle" class="tt">Vault</text><text x="310" y="120" text-anchor="middle" class="ts" id="vV">password v1</text></g>
-        <g class="node" data-n="A"><rect class="nd" x="16" y="160" width="152" height="140" rx="4"/>
-          <text x="92" y="184" text-anchor="middle" class="tt">Spring Boot app</text><text x="92" y="204" text-anchor="middle" class="ts" id="vA">holds: nothing yet</text>
-          <text x="92" y="236" text-anchor="middle" class="ts">Hikari pool</text>
-          <rect class="slot" id="s0" x="30" y="246" width="36" height="26"/><text x="48" y="264" text-anchor="middle" class="sv" id="t0"></text>
-          <rect class="slot" id="s1" x="74" y="246" width="36" height="26"/><text x="92" y="264" text-anchor="middle" class="sv" id="t1"></text>
-          <rect class="slot" id="s2" x="118" y="246" width="36" height="26"/><text x="136" y="264" text-anchor="middle" class="sv" id="t2"></text></g>
-        <g class="node" data-n="D"><path class="nd" d="M262 300v80a48 11 0 0 0 96 0v-80"/><ellipse class="nd" cx="310" cy="300" rx="48" ry="11"/>
-          <text x="310" y="346" text-anchor="middle" class="tt">PostgreSQL</text><text x="310" y="366" text-anchor="middle" class="ts" id="vD">password v1</text></g>
-        <path id="trail" class="trail" d=""/>
-        <g id="pkt" opacity="0"><rect id="pktr" x="0" y="-11" height="22" rx="11"/><text id="pktt" x="0" y="4" text-anchor="middle"></text></g>
-      </svg>
-    </div>
-    <p class="stepcap" id="cap" aria-live="polite"></p>
-    <div class="dots" id="dots" aria-hidden="true"></div>
-    <div class="ctrl"><button id="back" type="button">Back</button><button id="next" type="button">Next</button><button id="play" type="button">Play</button><span class="small mute" id="stepn"></span></div>
+<header>
+  <p class="meta">Explainer · rewritten 12 December 2026 · Sources: <a href="https://github.com/byte-oasis/vault-database-poc">vault-database-poc</a>, Spring Vault 4.1.2 and Spring Cloud Vault 5.1.0 source</p>
+  <h1>Password rotation and the Vault token: how both work</h1>
+  <p class="lede">For engineers running a Spring Boot app whose PostgreSQL password lives in a Vault static role. This note covers only two mechanisms: how the password changes, and how the app's own Vault token stays alive.</p>
+  <div class="core" role="note"><small>CORE IDEA</small><p>Two clocks run: Vault <mark>changes the password</mark>, and the app's <mark>token runs down</mark>. The app has to keep up with both.</p></div>
+  <div class="clocks">
+    <div class="clock"><b>CLOCK 1 · THE PASSWORD</b><h3>Rotation</h3><p>Every <code>rotation_period</code>, Vault sets a new password on the database user. The app must read it again before its next new connection.</p></div>
+    <div class="clock"><b>CLOCK 2 · THE TOKEN</b><h3>Token lifetime</h3><p>Every Vault call needs a token with time left on it. The app must renew it before it runs out, or log in again.</p></div>
   </div>
+</header>
+<nav class="toc" aria-label="Sections">
+  <a href="#rotation">1. Rotation</a><a href="#token">2. The token</a><a href="#together">3. How the two meet</a><a href="#numbers">Numbers at a glance</a>
+</nav>
 
-  <div class="card">
-    <span class="tag rev">Found in DEV</span>
-    <h3>2. Spring Cloud Vault reads a static role once, because there is no lease to renew.</h3>
-    <p>Spring's refresh machinery works on Vault <b>leases</b>. A dynamic role answers with one; a static role doesn't, so after startup nothing reads it again and Hikari keeps the old password.</p>
-    <div class="resp">
-      <div><b>Dynamic role: <code>creds/&lt;role&gt;</code></b><pre><mark>lease_id        database/creds/…</mark>
+<section id="rotation">
+  <h2>1. Password rotation</h2>
+  <h3>What Vault does</h3>
+  <p>A static role ties one existing database user (here <code>app_user</code>) to a <code>rotation_period</code>. When the period is up, Vault logs in to PostgreSQL with its own connection account and runs <code>ALTER ROLE app_user PASSWORD '…'</code>. It tells no one.</p>
+  <p>PostgreSQL checks a password only when a connection is opened. Connections that are already open keep working after a rotation; only <b>new</b> connections need the new password. A rotation can also come early: an operator or a tool can force one with <code>database/rotate-role/&lt;role&gt;</code>.</p>
+
+  <h3>What the app gets when it reads</h3>
+  <div class="resp">
+    <div><b>Dynamic role: <code>creds/&lt;role&gt;</code></b><pre><mark>lease_id        database/creds/…</mark>
 <mark>lease_duration  1h</mark>
 <mark>renewable       true</mark>
-username        v-app-x7Q…</pre><p>Spring schedules a renewal before the lease ends.</p></div>
-      <div><b>Static role: <code>static-creds/&lt;role&gt;</code></b><pre><span class="x">lease_id        (none)</span>
+username        v-app-x7Q…</pre><p>Has a lease, so Spring schedules work before it ends.</p></div>
+    <div><b>Static role: <code>static-creds/&lt;role&gt;</code></b><pre><span class="x">lease_id        (none)</span>
 <span class="x">lease_duration  0</span>
 username        app_user
-<mark>ttl             23h59m</mark></pre><p>No lease, so nothing is scheduled. The <code>ttl</code> (time to the next rotation) is only in the data.</p></div>
+password        ••••••••
+<mark>ttl             23h59m</mark></pre><p>No lease. The time to the next rotation is only in <code>data.ttl</code>.</p></div>
+  </div>
+  <p>Spring Vault's refresh machinery works on leases. For a static-role answer it records <code>Lease.none()</code> and schedules nothing, so with Spring Cloud Vault alone the password read at startup is the only one the app ever sees. After the first rotation every new connection fails with <code>28P01</code> until a restart.</p>
+
+  <h3>How the app keeps up</h3>
+  <div class="two">
+    <div class="col"><h4>On a timer</h4><ol>
+      <li>Read <code>static-creds</code>: password and <code>ttl</code></li>
+      <li class="y">Wait <code>ttl</code> + 2 s (never more than 5 min)</li>
+      <li>Read again; keep the new password if it changed</li>
+    </ol></div>
+    <div class="col"><h4>When the database says no</h4><ol>
+      <li>Open a connection with the password held</li>
+      <li class="r">Refused with <code>28P01</code>? Re-read Vault (at most every 10 s)</li>
+      <li class="y">Retry that connection once</li>
+    </ol></div>
+  </div>
+  <p>The timer covers scheduled rotations; the retry covers forced ones. Hikari asks for credentials on every new connection, so the pool itself is never restarted, and old connections are replaced with the new password as they reach <code>max-lifetime</code>.</p>
+
+  <div class="sim" id="sim">
+    <h4>Try it: a live rotation</h4>
+    <p class="small mute">Vault rotates every 12 simulated seconds; the app opens a new connection every 3. Switch the re-reading off to see what Spring Cloud Vault alone does.</p>
+    <div class="ctrl"><button type="button" id="simplay">Pause</button><button type="button" id="simforce">Force a rotation</button><label class="sw"><input type="checkbox" id="simon" checked> App re-reads Vault</label></div>
+    <div class="simgrid">
+      <div class="sbox"><b>VAULT</b><div class="big" id="sV">v1</div><div class="bar"><i id="sTtl" style="width:100%"></i></div><span class="small" id="sTtlT"></span></div>
+      <div class="sbox"><b>APP HOLDS</b><div class="big fresh" id="sA">v1</div><span class="small" id="sNext"></span></div>
+      <div class="sbox"><b>NEW CONNECTIONS</b><div class="slots" id="sPool"></div><span class="small" id="sStat"></span></div>
     </div>
-    <p>The Spring Vault maintainers have declined to add this, so the fix is a small starter, not a setting.</p>
+    <ol class="slog" id="sLog" aria-live="polite"></ol>
+  </div>
+  <div class="call"><b>Core idea</b>Vault changes the password without telling anyone, so the app asks again: just after each rotation, and whenever the database refuses it.</div>
+</section>
+
+<section id="token">
+  <h2>2. The Vault token</h2>
+  <h3>Login gives a token with time on it</h3>
+  <p>At startup the app logs in once (with a certificate, or an AppRole role ID and secret ID) and gets a token back. The token is held in memory only, inside Spring Vault's session manager, and is sent with every Vault call, including each <code>static-creds</code> read.</p>
+  <div class="resp">
+    <div><b>Login answer (<code>auth/&lt;method&gt;/login</code>)</b><pre>client_token    hvs.••••   <span class="mute">memory only</span>
+<mark>lease_duration  86400</mark>      <span class="mute">24 h left</span>
+<mark>renewable       true</mark>
+token_type      service</pre><p>The token's own clock: when it reaches zero, Vault refuses it.</p></div>
+    <div><b>Token settings (on the Vault role)</b><pre><mark>token_period    24h</mark>  <span class="mute">periodic</span>
+explicit_max_ttl 0     <span class="mute">no hard cap</span></pre><p>A <b>periodic</b> token can be renewed for ever: each renewal resets it to the full period. A non-periodic token stops at its max TTL.</p></div>
   </div>
 
-  <div class="card">
-    <span class="tag">The fix</span>
-    <h3>3. Ask again at two moments: just after the rotation, and whenever the database says no.</h3>
-    <div class="two">
-      <div class="col"><h4>In the background</h4><ol>
-        <li>Read <code>static-creds</code>: password and <code>ttl</code></li>
-        <li class="y">Wait <code>ttl</code> + 2 s (at most 5 min)</li>
-        <li>Read again; if the password changed, hold the new one</li>
-      </ol></div>
-      <div class="col"><h4>For each new connection</h4><ol>
-        <li>Connect with the password the app holds</li>
-        <li class="r">Refused (<code>28P01</code>)? Re-read Vault, at most every 10 s</li>
-        <li class="y">Try once more with the new password</li>
-      </ol></div>
+  <h3>The renewal rules (Spring Vault's session manager)</h3>
+  <ol class="rules">
+    <li><b>When:</b> one renewal is scheduled at <code>time left − refresh-before-expiry</code>. Spring Cloud Vault's default is 5 s, so a 24 h token is renewed 5 seconds before it expires.</li>
+    <li><b>How:</b> <code>POST auth/token/renew-self</code>. Success gives the token its full period again, and the next renewal is scheduled the same way.</li>
+    <li><b>Too little left:</b> if the renewed token still has less than <code>expiry-threshold</code> (default 7 s), it is treated as expired and dropped.</li>
+    <li class="r"><b>On an error:</b> by default (<code>dropOnError</code>) any failure, even a short network blip, drops the token. There is no retry.</li>
+    <li class="r"><b>After a drop:</b> the next Vault call logs in again with the <b>same</b> credentials the app started with. With a certificate that works. With a single-use or 5-minute secret ID it fails, and the app has lost Vault.</li>
+  </ol>
+
+  <h3>What the starter changes</h3>
+  <p>It switches the strategy to <code>retainOnIoError</code>: a renewal that fails because Vault could not be reached keeps the token, and the next scheduled renewal tries again. A refusal from Vault (token revoked, permission removed) still drops it. Then renewing early gives that retry room to work: with a 24 h period, <code>refresh-before-expiry: 23h</code> renews every hour, and <code>expiry-threshold: 23h5m</code> keeps rule 3 from dropping a freshly renewed token. Vault can then be away for most of a day without the app logging in again.</p>
+
+  <div class="sim" id="tokfig">
+    <h4>Try it: a Vault outage against the token</h4>
+    <p class="small mute">48 hours of a token with a 24 h period. The line is the time left on the token; the red band is when Vault can't be reached.</p>
+    <div class="opts">
+      <fieldset><legend>Renewal settings</legend>
+        <label><input type="radio" name="ren" value="def" checked> Spring defaults (renew 5 s before expiry)</label>
+        <label><input type="radio" name="ren" value="early"> Early renewal (every hour)</label></fieldset>
+      <fieldset><legend>When a renewal fails</legend>
+        <label><input type="radio" name="str" value="drop" checked> Drop the token (Spring default)</label>
+        <label><input type="radio" name="str" value="keep"> Keep it on network errors (starter)</label></fieldset>
+      <fieldset><legend>Logging in again uses</legend>
+        <label><input type="radio" name="log" value="cert" checked> A certificate (always works)</label>
+        <label><input type="radio" name="log" value="once"> A one-time secret ID (already used)</label></fieldset>
+      <fieldset><legend>Vault outage</legend>
+        <label class="rg">Starts at hour <output id="oS">23</output><input type="range" id="oStart" min="0" max="44" value="23"></label>
+        <label class="rg">Lasts <output id="oL">2</output> hours<input type="range" id="oLen" min="0" max="30" value="2"></label></fieldset>
     </div>
-    <p>The pool itself is never touched: Hikari asks for each new connection, and open connections finish their life normally.</p>
-    <style>
-    .sim{border:1.5px solid var(--acc);border-radius:10px;padding:14px;margin:8px 0 16px}
-    .sim h4{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;font-size:20px;margin:0 0 4px}
-    .sw{display:inline-flex;align-items:center;gap:8px;font-size:15px;min-height:44px;cursor:pointer}
-    .sw input{width:20px;height:20px;accent-color:var(--acc)}
-    .simgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0 10px}
-    .sbox{background:var(--plane);border-radius:8px;padding:10px 12px}
-    .sbox b{display:block;font-size:12px;letter-spacing:.05em;color:var(--mute);font-weight:600}
-    .big{font-family:"Libre Caslon Text",Georgia,serif;font-size:34px;line-height:1.1;margin:2px 0 6px;transition:color .3s}
-    .big.stale{color:var(--warn)}.big.fresh{color:var(--acc)}
-    .bar{height:8px;background:var(--plane2);border-radius:4px;overflow:hidden;margin:4px 0 6px}.bar i{display:block;height:100%;background:var(--acc);transition:width .5s linear}
-    .slots{display:flex;gap:6px;margin:4px 0 6px}.slots span{flex:1;min-width:0;height:34px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;background:var(--plane2);color:var(--mute)}
-    .slots span.ok{background:var(--hi);color:var(--hiink)}.slots span.bad{background:var(--warn);color:var(--bg)}.slots span.new{animation:pop .4s}
-    .slog{list-style:none;padding:0;margin:0;font:13.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;min-height:150px}
-    .slog li{padding:4px 8px;border-left:3px solid var(--line);margin-bottom:3px;animation:pop .35s}
-    .slog li.rot{border-color:var(--ink)}.slog li.read{border-color:var(--acc)}.slog li.ok{border-color:var(--acc);color:var(--acc)}.slog li.bad{border-color:var(--warn);color:var(--warn)}
-    @media(max-width:600px){.simgrid{grid-template-columns:minmax(0,1fr)}}
-    </style>
-    <div class="sim" id="sim">
-      <h4>Try it: a live rotation</h4>
-      <p class="small mute">Vault rotates every 12 simulated seconds; the app opens a new connection every 3. One tick is one simulated second.</p>
-      <div class="ctrl"><button type="button" id="simplay">Pause</button><button type="button" id="simforce">Force a rotation</button><label class="sw"><input type="checkbox" id="simon" checked> Starter on</label></div>
-      <div class="simgrid">
-        <div class="sbox"><b>VAULT</b><div class="big" id="sV">v1</div><div class="bar"><i id="sTtl" style="width:100%"></i></div><span class="small" id="sTtlT"></span></div>
-        <div class="sbox"><b>APP HOLDS</b><div class="big fresh" id="sA">v1</div><span class="small" id="sNext"></span></div>
-        <div class="sbox"><b>NEW CONNECTIONS</b><div class="slots" id="sPool"></div><span class="small" id="sStat"></span></div>
-      </div>
-      <ol class="slog" id="sLog" aria-live="polite"></ol>
-    </div>
-
+    <svg id="tk" viewBox="0 0 400 210" role="img" aria-label="Chart of the time left on the Vault token over 48 hours, with renewals, drops and logins marked"></svg>
+    <div class="legend"><span><i style="background:var(--acc)"></i>renewed / logged in</span><span><i style="background:var(--warn)"></i>renewal failed, token dropped, or login failed</span><span><i style="background:var(--mute)"></i>renewal failed, token kept</span></div>
+    <p class="verdict" id="tkv" aria-live="polite"></p>
   </div>
-  <div class="call"><b>Core idea</b>The app asks Vault for the password, and the starter makes sure it asks again at the right two moments.</div>
+  <div class="call"><b>Core idea</b>The token runs down; renewals top it up. Keep it through network errors, renew early, and make sure a fresh login would still work.</div>
 </section>
 
-<style>
-.flow{margin:0 0 18px}.flow h3{font-size:15px;color:var(--mute);font-weight:500}
-.flow ol{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:6px 0}
-.flow li{font-size:14px;padding:7px 10px;border:1.5px solid var(--line)}
-.flow li.chg{background:var(--hi);color:var(--hiink);border-color:var(--hi);font-weight:700}
-.flow li.bad{border-color:var(--warn);color:var(--warn)}
-.flow li+li::before{content:"→ ";color:var(--mute);font-weight:400}
-</style>
-<section id="loop">
-  <h2>Old vs new: the same rotation, handled both ways</h2>
-  <style>
-  .tline{background:var(--plane);border-radius:10px;padding:10px 10px 12px;margin:0 0 20px}
-  .tline svg{width:100%;max-width:620px;height:auto;display:block;margin:0 auto}
-  .tline text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
-  .tline .lab{font-size:14px;font-weight:600}.tline .ax{font-size:12px;fill:var(--mute)}
-  .tline .lane{stroke:var(--line);stroke-width:2}
-  .tline .ev{opacity:0;transition:opacity .25s}.tline .ev.on{opacity:1}
-  .tline .ok{fill:var(--acc)}.tline .bad{fill:var(--warn)}
-  .tline .sum{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:8px;font-size:15px}
-  .tline .sum div{background:var(--bg);border-radius:8px;padding:8px 10px;opacity:.25;transition:opacity .4s}.tline .sum div.on{opacity:1}
-  .tline .sum strong{font-family:"Libre Caslon Text",Georgia,serif;font-size:26px;font-weight:400;display:block}
-  @media(max-width:600px){.tline .sum{grid-template-columns:minmax(0,1fr)}}
-  </style>
-  <figure class="tline" style="margin:0 0 20px">
-    <svg id="tl" viewBox="0 0 400 230" role="img" aria-label="Animated timeline over 60 seconds: Vault rotates at 20 seconds. Without the starter, every new connection after that fails. With the starter, one connection is retried and the rest succeed.">
-      <text x="156" y="16" text-anchor="middle" class="ax">Vault rotates</text>
-      <line x1="156" y1="22" x2="156" y2="186" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="4 4"/>
-      <text x="40" y="44" class="lab">Spring Cloud Vault alone</text>
-      <line x1="40" y1="70" x2="390" y2="70" class="lane"/>
-      <text x="40" y="128" class="lab">With the starter</text>
-      <line x1="40" y1="154" x2="390" y2="154" class="lane"/>
-      <g id="tlA"></g><g id="tlB"></g>
-      <g id="tlRead" class="ev"><path d="M168 146l6 8-6 8-6-8z" fill="var(--acc)"/><text x="176" y="180" class="ax">re-read</text></g>
-      <line id="tlHead" x1="40" y1="24" x2="40" y2="190" stroke="var(--ink)" stroke-width="1.5"/>
-      <text x="40" y="208" text-anchor="middle" class="ax">0 s</text><text x="156" y="208" text-anchor="middle" class="ax">20 s</text><text x="273" y="208" text-anchor="middle" class="ax">40 s</text><text x="388" y="208" text-anchor="end" class="ax">60 s</text>
-      <text x="40" y="226" class="ax">Each dot is a new connection the app opens</text>
-    </svg>
-    <div class="sum"><div id="tsA"><strong>10 refused</strong>Every new connection after the rotation fails until a restart.</div><div id="tsB"><strong>0 refused</strong>One connection is retried; everything after the re-read just works.</div></div>
-    <div class="ctrl" style="margin:10px 0 0"><button type="button" id="tlplay">Replay</button></div>
-  </figure>
-  <div class="flow"><h3>Spring Cloud Vault alone</h3><ol>
-    <li>Read password at startup</li><li>Open connections</li><li>Vault rotates</li><li>Nothing re-reads</li><li class="bad">New connections fail: 28P01</li><li class="bad">Restart the app</li>
-  </ol></div>
-  <div class="flow"><h3>With the starter (highlighted steps are new)</h3><ol>
-    <li>Read password at startup</li><li>Open connections</li><li>Vault rotates</li><li class="chg">Re-read at ttl + 2 s</li><li class="chg">New connections use the new password</li><li class="chg">A forced rotation: refused once, re-read, retried</li>
-  </ol></div>
-  <div class="call"><b>Core idea</b>The app asks Vault for the password: every yellow step is the app asking again.</div>
+<section id="together">
+  <h2>3. How the two meet</h2>
+  <p>Every password read goes through the token, so the clocks depend on each other:</p>
+  <ul class="chain"><li>Token renewed</li><li class="k">static-creds read works</li><li>New password after each rotation</li><li class="k">New connections work</li></ul>
+  <table class="map">
+    <thead><tr><th>If this goes wrong</th><th>What the app sees</th></tr></thead>
+    <tbody>
+      <tr><td>Vault unreachable for a while, token kept</td><td>Reads fail and are retried every 30 s. The app keeps using the password it holds, which is still right until the next rotation.</td></tr>
+      <tr><td>Vault unreachable across a rotation</td><td>New connections are refused (<code>28P01</code>) until Vault is back and the app re-reads. Open connections carry on.</td></tr>
+      <tr><td>Token dropped, login works</td><td>A short pause for the new login; nothing else.</td></tr>
+      <tr><td>Token dropped, login fails</td><td>No more reads. Fine until the next rotation, then every new connection fails until the app gets new Vault credentials and is restarted.</td></tr>
+    </tbody>
+  </table>
+  <p>So a lost token usually shows up late: not when it is lost, but at the next rotation, which can be days away. That is why the starter checks the token at startup and reports how long ago Vault was last read.</p>
+  <div class="call"><b>Core idea</b>Rotation only reaches the app while the token is alive; a lost token breaks things at the next rotation.</div>
 </section>
 
-<style>
-.dh{font-size:20px;margin:30px 0 10px}
-.tree{margin:12px 0 18px}
-.tree .row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px;align-items:stretch;margin-bottom:6px}
-.tree .q{background:var(--plane);padding:10px 12px;font-size:14px;line-height:1.4;border-left:5px solid var(--warn)}
-.tree .q b{display:block;font-size:15px}
-.tree .alt{border:1.5px dashed var(--line);padding:10px 12px;font-size:13px;color:var(--mute);line-height:1.4}
-.tree .alt b{color:var(--ink)}
-.tree .down{font-size:13px;color:var(--warn);font-weight:700;padding:0 0 6px 14px}
-.tree .end{background:var(--warn);color:var(--bg);padding:12px 14px;font-weight:700;border-radius:8px}
-.tree .end span{display:block;font-weight:400;font-size:14px;margin-top:4px}
-.tree .start{background:var(--ink);color:var(--bg);padding:10px 12px;font-size:14px;margin-bottom:8px}
-.tree.anim .start,.tree.anim .row,.tree.anim .end{opacity:.2;transform:translateY(8px);transition:opacity .45s,transform .45s}
-.tree.anim .lit{opacity:1;transform:none}.tree.anim .end.lit{animation:pulse 1.6s 2}
-.tree .row .q b::after{content:"";}
-@media(max-width:600px){.tree .row{grid-template-columns:minmax(0,1fr)}}
-.wire{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 18px;font-size:14px}
-.wire div{background:var(--plane);padding:10px 12px;line-height:1.35;position:relative}
-.wire b{display:block;font-size:15px}.wire i{font-style:normal;color:var(--mute);font-size:13px;display:block}
-.wire .y{background:var(--hi);color:var(--hiink)}.wire .y i{color:var(--hiink)}
-.wire .a{grid-column:span 3;text-align:center;font-weight:700;background:none;padding:0;color:var(--mute)}
-@media(max-width:600px){.wire{grid-template-columns:minmax(0,1fr)}.wire .a{grid-column:auto}}
-.tour{border-radius:12px;overflow:hidden;margin:10px 0 18px;background:var(--code)}
-.tour .th{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:10px 14px;background:#0b1417;color:#9fb3b5;font-size:13px;border-bottom:1px solid #1e2e33}
-.tour .th b{font:600 14px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;color:#e6f2f2}
-.tour .th a{color:#7fd6dc}
-.tour pre{margin:0;background:var(--code);color:var(--codeink);font-size:13px;line-height:1.6;padding:14px 0}
-.tour pre span{display:block;padding:0 12px;white-space:pre;width:max-content;min-width:100%}
-.tour pre span.hl{background:#14474d;color:#ffffff;box-shadow:inset 3px 0 0 #5cc2c9}
-.tour .tn{padding:14px 16px 4px;font-size:16px;margin:0;min-height:96px;background:var(--bg);color:var(--ink)}
-.tour .ctrl{padding:0 14px 4px;margin:0;background:var(--bg)}
-.tour .td{display:flex;gap:5px;padding:8px 14px 14px;background:var(--bg)}.tour .td i{width:8px;height:8px;border-radius:50%;background:var(--plane2)}.tour .td i.on{background:var(--ink)}
-</style>
-<section id="code">
-  <h2>Under the hood: the code</h2>
-  <p class="small mute">Read from the source of Spring Cloud Vault 5.1.0 and Spring Vault 4.1.2 (what Spring Cloud 2026.0.0 brings), HikariCP 7.1.0 (Spring Boot 4.2.0) and the starter in <a href="https://github.com/byte-oasis/vault-database-poc/tree/861daca2d4b178b53aac32288764895dfc95d20c">vault-database-poc</a>. Excerpts are trimmed (… marks a cut) and link to the full file.</p>
-
-  <h3 class="dh">A. Why the dependencies read a static role only once</h3>
-  <div class="tree" aria-label="How Spring Vault decides what to do with a static-creds answer">
-    <div class="start">Vault answers <code style="background:none;color:inherit">static-creds/&lt;role&gt;</code>: no <code style="background:none;color:inherit">lease_id</code>, <code style="background:none;color:inherit">lease_duration</code> 0, <code style="background:none;color:inherit">ttl</code> inside data. Spring Cloud Vault asked in <b>RENEW</b> mode.</div>
-    <div class="row"><div class="q"><b>Has a lease_id?</b>No</div><div class="alt"><b>If yes:</b> <code>Lease.of(…)</code>, renewed on a timer (dynamic roles)</div></div>
-    <div class="row"><div class="q"><b>ROTATE mode and lease_duration &gt; 0?</b>No: mode is RENEW and the duration is 0</div><div class="alt"><b>If yes:</b> <code>Lease.fromTimeToLive(…)</code>, re-read on expiry (key-value secrets)</div></div>
-    <div class="row"><div class="q"><b>So: <code>Lease.none()</code>.</b> Renewable? Rotate-only? Has a lease ID?</div><div class="alt">All three are no</div></div>
-    <div class="end">No timer is created<span>One <code style="background:none;color:inherit">SecretLeaseCreatedEvent</code> at startup, then silence. <code style="background:none;color:inherit">min-renewal</code> and <code style="background:none;color:inherit">expiry-threshold</code> are never used.</span></div>
-  </div>
-  <div class="tour" id="tourA">
-    <div class="th"><b class="tf"></b><span class="tl"></span><a class="tu" href="#">source</a></div>
-    <pre class="tc"></pre>
-    <p class="tn" aria-live="polite"></p>
-    <div class="ctrl"><button type="button" class="tb">Back</button><button type="button" class="tx">Next</button><span class="small mute tp"></span></div>
-    <div class="td" aria-hidden="true"></div>
-  </div>
-
-  <h3 class="dh">B. What the starter does instead</h3>
-  <div class="wire" aria-label="How the starter's classes are wired">
-    <div><b>HikariDataSource</b><i>Spring Boot's pool, unchanged type</i></div>
-    <div class="y"><b>VaultCredentialDataSource</b><i>opens each new connection</i></div>
-    <div><b>PostgreSQL</b><i>checks the password</i></div>
-    <div class="a">↓ asks for the current credentials ↓</div>
-    <div class="y"><b>CredentialRefreshScheduler</b><i>re-reads at ttl + 2 s</i></div>
-    <div class="y"><b>StaticCredentialStore</b><i>holds them; re-reads on refusal</i></div>
-    <div><b>VaultStaticCredentialFetcher</b><i>reads static-creds, keeps ttl</i></div>
-  </div>
-  <div class="tour" id="tourB">
-    <div class="th"><b class="tf"></b><span class="tl"></span><a class="tu" href="#">source</a></div>
-    <pre class="tc"></pre>
-    <p class="tn" aria-live="polite"></p>
-    <div class="ctrl"><button type="button" class="tb">Back</button><button type="button" class="tx">Next</button><span class="small mute tp"></span></div>
-    <div class="td" aria-hidden="true"></div>
-  </div>
-  <div class="call"><b>Core idea</b>The app asks Vault for the password: Spring's code asks once because it only follows leases, and the starter asks again by following the ttl.</div>
+<section id="numbers">
+  <h2>Numbers at a glance</h2>
+  <table class="map">
+    <thead><tr><th>Setting</th><th>Where</th><th>Value used here</th></tr></thead>
+    <tbody>
+      <tr><td><code>rotation_period</code></td><td>Vault static role</td><td>Within the 180-day limit, e.g. 30 or 90 days</td></tr>
+      <tr><td>Re-read after rotation</td><td>App (starter)</td><td><code>ttl</code> + 2 s, at least every 5 min</td></tr>
+      <tr><td>Re-read after a refusal</td><td>App (starter)</td><td>At most every 10 s, one retry</td></tr>
+      <tr><td><code>token_period</code></td><td>Vault auth role</td><td>24 h, no <code>explicit_max_ttl</code></td></tr>
+      <tr><td><code>refresh-before-expiry</code></td><td>App (Spring Cloud Vault)</td><td>23 h, so renew every hour (default 5 s)</td></tr>
+      <tr><td><code>expiry-threshold</code></td><td>App (Spring Cloud Vault)</td><td>23 h 5 min (default 7 s)</td></tr>
+      <tr><td>On renewal error</td><td>App (starter)</td><td>Keep the token on network errors</td></tr>
+      <tr><td><code>max-lifetime</code></td><td>Hikari</td><td>In milliseconds, e.g. <code>1800000</code></td></tr>
+    </tbody>
+  </table>
 </section>
 
-<style>
-.kv{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:2px 14px;font-size:15px}
-.kv>*{padding:8px 0;border-bottom:1px solid var(--line)}
-@media(max-width:600px){.kv{grid-template-columns:minmax(0,1fr)}.kv span{border-bottom-width:2px;padding-top:0}.kv code{border:0}}
-.chk{list-style:none;padding:0;margin:8px 0}.chk li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
-.chk input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--acc)}.chk label{cursor:pointer}
-</style>
-<section id="use">
-  <h2>Switch it on in an application</h2>
-  <p>One dependency, no code. It brings Spring Cloud Vault with it.</p>
-<pre><code>&lt;dependency&gt;
-  &lt;groupId&gt;io.byteoasis.vault&lt;/groupId&gt;
-  &lt;artifactId&gt;vault-db-credentials-starter&lt;/artifactId&gt;
-&lt;/dependency&gt;</code></pre>
-<pre><code>spring:
-  config.import: vault://
-  cloud.vault:
-    database:
-      enabled: true          # these four switch the starter on
-      backend: database
-      role: &lt;static-role&gt;
-      static-role: true
-  datasource:
-    url: jdbc:postgresql://…   # no username or password here</code></pre>
-  <div class="kv">
-    <code>read-after-rotation: 2s</code><span>Re-read this long after the rotation Vault announced</span>
-    <code>max-check-interval: 5m</code><span>Re-read at least this often</span>
-    <code>min-reread-interval: 10s</code><span>After a refused login, re-read at most this often</span>
-    <code>hikari.max-lifetime: 1800000</code><span>Milliseconds; Hikari rejects values like <code>20m</code></span>
-  </div>
-  <p class="small mute">The first three are under <code>vault.db-credentials.</code>; the last is <code>spring.datasource.hikari.max-lifetime</code>. The app's Vault policy needs only <code>read</code> on <code>&lt;backend&gt;/static-creds/&lt;role&gt;</code>. Code, demo and tests: <a href="https://github.com/byte-oasis/vault-database-poc">vault-database-poc</a>.</p>
-  <h3 style="margin-top:22px">Prove it in DEV</h3>
-  <ul class="chk" id="chk"></ul>
-  <p class="small mute" id="chkn"></p>
-  <div class="call"><b>Core idea</b>The app asks Vault for the password: one dependency and four settings make it ask again after rotations.</div>
-</section>
-
-<style>
-dl.words{margin:0}dl.words dt{font-weight:700;margin-top:12px}dl.words dd{margin:2px 0 0}
-.box{background:var(--plane);padding:16px 18px;border-left:6px solid var(--warn);border-radius:0}
-details{border:1.5px solid var(--line);padding:12px 16px;margin:16px 0}summary{cursor:pointer;font-weight:700;min-height:28px}
-details ul{margin:10px 0 0;padding-left:20px}
-</style>
-<section id="words">
-  <h2>Words you need</h2>
-  <dl class="words">
-    <dt>Static role</dt><dd>Vault takes over an existing database user and changes its password on a schedule. Apps read the current one from <code>static-creds/&lt;role&gt;</code>.</dd>
-    <dt>Lease</dt><dd>Vault's promise that a secret stays valid for a while, which a client can renew. Dynamic credentials have one; static-role credentials don't.</dd>
-    <dt>ttl</dt><dd>In a <code>static-creds</code> answer: the seconds left until Vault's next rotation. The starter uses it to know when to ask again.</dd>
-    <dt>28P01</dt><dd>PostgreSQL's error code for a wrong password. It's the signal that the app is holding an old one.</dd>
-  </dl>
-  <div class="call"><b>Core idea</b>The app asks Vault for the password: the ttl says when, and 28P01 says it waited too long.</div>
-</section>
-
-<section id="watch">
-  <h2>Watch out</h2>
-  <div class="box">
-    <p>The starter passed its tests against Vault 1.20 and PostgreSQL 17 on GitHub's build servers, but it hasn't run in your environment yet.</p>
-    <p style="margin:0">It handles static roles only, one role per app, and only Spring Boot's default Hikari pool.</p>
-  </div>
-  <details>
-    <summary>Left out on purpose</summary>
-    <ul>
-      <li>How the app is built and deployed (Jenkins, AAP, getting the Secret ID onto the host, systemd): separate from how the app talks to Vault.</li>
-      <li>Dynamic roles: they come with leases and need a different approach.</li>
-      <li>Setting up the Vault side (the database connection user and its permissions): the Vault and database teams' job.</li>
-      <li>Namespaces, TLS and AppRole details: Spring Cloud Vault settings that don't change the flow.</li>
-    </ul>
-  </details>
-  <div class="call"><b>Core idea</b>The app asks Vault for the password; until it does that in your environment, it's a tested design, not a proven one.</div>
-</section>
-
-<style>
-.q{border:1.5px solid var(--line);padding:16px 18px;margin:0 0 14px}
-.q label{display:block;font-weight:700;margin-bottom:8px}
-textarea{width:100%;min-height:96px;font:16px/1.5 Inter,system-ui,sans-serif;padding:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px}
-.ans{display:none;background:var(--plane);padding:12px 14px;margin-top:10px}.ans.show{display:block}
-.err{color:var(--warn);font-size:14px;min-height:20px;margin:6px 0 0}
-.empty{border:1.5px dashed var(--line);padding:18px;color:var(--mute);min-height:80px}
-pre.fallback{white-space:pre-wrap;display:none}
-</style>
-<section id="check">
-  <h2>Check yourself</h2>
-  <div id="qs"></div>
-  <div class="ctrl"><button id="copy" type="button">Copy my answers as a prompt</button><span class="small mute" id="copymsg" aria-live="polite"></span></div>
-  <pre class="fallback" id="fallback"></pre>
-  <div class="call"><b>Core idea</b>The app asks Vault for the database password, and asks again whenever Vault changes it.</div>
-</section>
-
-<section id="mine">
-  <h2>My explanation</h2>
-  <div class="empty">Empty for now. Run /teach-back to explain the flow in your own words; it will be added here.</div>
-</section>
-<section id="gaps">
-  <h2>Open gaps</h2>
-  <div class="empty">Empty for now. /teach-back will list what your explanation missed.</div>
-</section>
 </main>
-
-<script>
-{
-const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const P={A_V:[[168,196],[240,104]],V_A:[[240,120],[168,212]],A_D:[[168,276],[262,326]],D_A:[[262,344],[168,292]],V_D:[[310,132],[310,288]]};
-const S=(e,k,c,st,deny)=>({e,k,c,st,deny});
-const st=(v,d,a,p,hot)=>({v,d,a,p,hot});
-const SC={
- start:[
-  S('A_V','log in','The app logs in to Vault (AppRole in real environments).',st('v1','v1','nothing yet',[],'V')),
-  S('V_A','Vault token','Vault returns a token the app uses for its reads.',st('v1','v1','a Vault token',[],'A')),
-  S('A_V','read static-creds','With the token, the app reads static-creds for its role.',st('v1','v1','a Vault token',[],'V')),
-  S('V_A','v1 + ttl','Vault answers with the username, password v1 and the ttl until the next rotation.',st('v1','v1','password v1',[],'A')),
-  S('A_D','connect with v1','Hikari opens its connections with v1. Vault is not in the query path.',st('v1','v1','password v1',['v1','v1','v1'],'D'))],
- sched:[
-  S('V_D','rotate','At the scheduled time, Vault changes the password in PostgreSQL with its own admin account. The open connections keep working.',st('v2','v2','password v1',['v1','v1','v1'],'D')),
-  S('A_V','re-read (ttl + 2 s)','Two seconds after the announced rotation, the starter reads static-creds again.',st('v2','v2','password v1',['v1','v1','v1'],'V')),
-  S('V_A','v2 + new ttl','Vault returns v2 and the time to the following rotation.',st('v2','v2','password v2',['v1','v1','v1'],'A')),
-  S('A_D','new connection: v2','The next new connection uses v2 straight away. Nothing is refused.',st('v2','v2','password v2',['v1','v1','v2'],'D')),
-  S('A_D','replace retired','As old connections reach max-lifetime, Hikari replaces them, all with v2.',st('v2','v2','password v2',['v2','v2','v2'],'D'))],
- forced:[
-  S('V_D','rotate-role (forced)','Someone forces a rotation early. The starter isn’t due to re-read yet.',st('v3','v3','password v2',['v2','v2','v2'],'D')),
-  S('A_D','connect with v2','A new connection is needed and goes out with v2.',st('v3','v3','password v2',['v2','v2','v2'],'D')),
-  S('D_A','28P01 refused','PostgreSQL refuses it: wrong password.',st('v3','v3','password v2',['v2','v2','v2'],'A'),true),
-  S('A_V','re-read','The starter re-reads Vault straight away (at most every 10 s).',st('v3','v3','password v2',['v2','v2','v2'],'V')),
-  S('V_A','v3','Vault returns v3.',st('v3','v3','password v3',['v2','v2','v2'],'A')),
-  S('A_D','retry once with v3','The same connection attempt is retried once with v3 and succeeds. The caller only saw a short delay.',st('v3','v3','password v3',['v2','v2','v3'],'D'))]
-};
-const pkt=document.getElementById('pkt'),pr=document.getElementById('pktr'),pt=document.getElementById('pktt'),trail=document.getElementById('trail');
-const cap=document.getElementById('cap'),num=document.getElementById('stepn'),dots=document.getElementById('dots'),playB=document.getElementById('play'),svg=document.getElementById('rel');
-let key='start',cur=-1,anim=0,timer=0;
-const place=(x,y)=>pkt.setAttribute('transform','translate('+x+' '+y+')');
-function setState(s){
- document.getElementById('vV').textContent='password '+(s?s.v:'v1');
- document.getElementById('vD').textContent='password '+(s?s.d:'v1');
- document.getElementById('vA').textContent='holds: '+(s?s.a:'nothing yet');
- const pool=s?s.p:[],top=s?s.v:'v1';
- for(let i=0;i<3;i++){const r=document.getElementById('s'+i),t=document.getElementById('t'+i),v=pool[i]||'';
-  t.textContent=v;r.setAttribute('class','slot'+(v?(v===top&&key!=='start'?' new':' on'):''));}
- svg.querySelectorAll('.node').forEach(g=>g.classList.toggle('hot',!!s&&g.dataset.n===s.hot));
-}
-function render(){
- const steps=SC[key],s=steps[cur];
- dots.innerHTML=steps.map((_,i)=>'<i'+(i===cur?' class="on"':'')+'></i>').join('');
- num.textContent=cur<0?'':(cur+1)+' / '+steps.length;
- cancelAnimationFrame(anim);
- const before=(key==='start')?null:(key==='sched'?st('v1','v1','password v1',['v1','v1','v1'],null):st('v2','v2','password v2',['v2','v2','v2'],null));
- setState(s?s.st:before);
- if(!s){cap.textContent='Press Play, or Next to go one step at a time.';pkt.setAttribute('opacity','0');trail.setAttribute('d','');return;}
- cap.textContent=s.c;pkt.classList.toggle('deny',!!s.deny);
- pt.textContent=s.k;const w=Math.max(44,pt.getComputedTextLength()+22);pr.setAttribute('x',-w/2);pr.setAttribute('width',w);
- const [A,B]=P[s.e];pkt.setAttribute('opacity','1');trail.setAttribute('d','M'+A[0]+' '+A[1]+'L'+B[0]+' '+B[1]);
- const cx=x=>Math.min(400-w/2-2,Math.max(w/2+2,x));
- if(still){place(cx(B[0]),B[1]);return;}
- const t0=performance.now(),f=t=>{let k=Math.min(1,(t-t0)/900);k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;place(cx(A[0]+(B[0]-A[0])*k),A[1]+(B[1]-A[1])*k);if(k<1)anim=requestAnimationFrame(f);};
- anim=requestAnimationFrame(f);
-}
-const stopPlay=()=>{clearInterval(timer);timer=0;playB.textContent='Play';};
-const go=d=>{const n=SC[key].length;cur=Math.max(-1,Math.min(n-1,cur+d));render();if(cur>=n-1)stopPlay();};
-document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{stopPlay();key=b.dataset.s;cur=-1;document.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render();}));
-document.getElementById('next').addEventListener('click',()=>{stopPlay();if(cur>=SC[key].length-1)cur=-1;go(1);});
-document.getElementById('back').addEventListener('click',()=>{stopPlay();go(-1);});
-playB.addEventListener('click',()=>{if(timer){stopPlay();return;}if(cur>=SC[key].length-1)cur=-1;go(1);timer=setInterval(()=>go(1),2400);playB.textContent='Pause';});
-render();
-
-const K=['Startup: /whoami answers and the log shows the DataSource using Vault static-role credentials','Scheduled rotation: within a few seconds the log shows "Picked up rotated database credentials"','Forced rotation (rotate-role): the next new connection is refused once, retried, and succeeds','Old connections keep working through a rotation','Vault unreachable for a while: open connections keep working; new ones work once Vault is back','No username or password for the database anywhere in the app’s config'];
-let saved=[];try{saved=JSON.parse(localStorage.getItem('vault-note-chk2')||'[]');}catch(e){}
-const ck=document.getElementById('chk'),cn=document.getElementById('chkn');
-ck.innerHTML=K.map((k,i)=>'<li><input type="checkbox" id="k'+i+'"'+(saved[i]?' checked':'')+'><label for="k'+i+'">'+k+'</label></li>').join('');
-const cnt=()=>{const v=[...ck.querySelectorAll('input')].map(x=>x.checked);cn.textContent=v.filter(Boolean).length+' of '+K.length+' checked (kept in this browser only).';try{localStorage.setItem('vault-note-chk2',JSON.stringify(v));}catch(e){}};
-ck.addEventListener('change',cnt);cnt();
-
-const QS=[
- ['Shift','Why doesn’t Spring Cloud Vault on its own pick up a rotated static-role password?',
-  'Its refresh logic only follows Vault leases. A static-creds answer has no lease_id and a lease_duration of 0, so SecretLeaseContainer turns it into Lease.none() and schedules nothing; the ttl inside the data is never read. And even an event would only update a PropertySource, while Hikari keeps the password it was built with.'],
- ['Mechanism','Vault’s scheduled rotation happens at 02:00:00. What happens to a new connection opened at 02:00:01, and to one opened at 02:00:03?',
-  'At 02:00:01 the app still holds the old password (the starter re-reads at ttl + 2 s), so the connection is refused with 28P01, the starter re-reads Vault and retries once, and it succeeds. At 02:00:03 the scheduled re-read has already happened, so the connection uses the new password first time.'],
- ['Prediction','Someone forces a rotation at 10:00 and the next scheduled one is tomorrow. What happens to (a) open connections and (b) the next new connection?',
-  '(a) They keep working; PostgreSQL doesn’t drop sessions when a password changes. (b) It is refused once, the starter re-reads Vault and retries with the new password, and it succeeds. Without the retry, the scheduled check within 5 minutes would also catch it.']
-];
-const qs=document.getElementById('qs');
-qs.innerHTML=QS.map((q,i)=>'<div class="q"><label for="a'+i+'">'+(i+1)+'. '+q[1]+'</label><textarea id="a'+i+'" placeholder="Your answer"></textarea><p class="err" id="e'+i+'"></p><button type="button" data-r="'+i+'">Show model answer</button><div class="ans" id="m'+i+'"></div></div>').join('');
-QS.forEach((q,i)=>{document.getElementById('m'+i).textContent=q[2];});
-qs.addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;const i=b.dataset.r,t=document.getElementById('a'+i),er=document.getElementById('e'+i);
- if(!t.value.trim()){er.textContent='Write your answer first.';t.focus();return;}er.textContent='';document.getElementById('m'+i).classList.add('show');});
-qs.addEventListener('input',e=>{if(e.target.id&&e.target.id[0]==='a')document.getElementById('e'+e.target.id.slice(1)).textContent='';});
-document.getElementById('copy').addEventListener('click',async()=>{
- const msg=document.getElementById('copymsg'),fb=document.getElementById('fallback');
- const body='/teach-back\n\nNote: How a Spring Boot app keeps its database password in step with Vault\n\n'+
-  QS.map((q,i)=>'Q'+(i+1)+' ('+q[0]+'): '+q[1]+'\nMy answer: '+(document.getElementById('a'+i).value.trim()||'(no answer)')).join('\n\n');
- try{await navigator.clipboard.writeText(body);msg.textContent='Copied. Paste it into Claude.';fb.style.display='none';}
- catch(err){msg.textContent='Copy was blocked here. Select the text below and copy it.';fb.textContent=body;fb.style.display='block';}
-});
-}
-</script>
-<script>
-{
-const SCV='https://github.com/spring-cloud/spring-cloud-vault/blob/v5.1.0/';
-const SV='https://github.com/spring-projects/spring-vault/blob/4.1.2/spring-vault-core/src/main/java/org/springframework/vault/core/';
-const ST='https://github.com/byte-oasis/vault-database-poc/blob/861daca2d4b178b53aac32288764895dfc95d20c/vault-db-credentials-starter/src/main/java/io/byteoasis/vault/dbcredentials/';
-const TOURS={
-tourA:[
- {f:'VaultConfigDatabaseBootstrapConfiguration.java',l:'spring-cloud-vault-config-databases 5.1.0',u:SCV+'spring-cloud-vault-config-databases/src/main/java/org/springframework/cloud/vault/config/databases/VaultConfigDatabaseBootstrapConfiguration.java#L84-L94',h:[0],
-  c:`private final String credPath = properties.isStaticRole() ? "static-creds" : "creds";
-
-@Override
-public String getPath() {
-    return String.format("%s/%s/%s", properties.getBackend(), this.credPath, properties.getRole());
-}`,
-  n:'static-role: true changes only which path is read. Nothing else in the databases module knows the credentials will rotate.'},
- {f:'VaultConfigDataLoader.java',l:'spring-cloud-vault-config 5.1.0',u:SCV+'spring-cloud-vault-config/src/main/java/org/springframework/cloud/vault/config/VaultConfigDataLoader.java#L341-L353',h:[8],
-  c:`private RequestedSecret getRequestedSecret(SecretBackendMetadata accessor) {
-    if (accessor instanceof LeasingSecretBackendMetadata) {
-        …
-    }
-    if (accessor instanceof KeyValueSecretBackendMetadata) {
-        return RequestedSecret.rotating(accessor.getPath());
-    }
-
-    return RequestedSecret.renewable(accessor.getPath());
-}`,
-  n:'During startup, each vault:// location becomes a RequestedSecret. The database backend is neither a leasing nor a key-value backend, so it falls through to RENEW mode: "keep renewing this lease".'},
- {f:'SecretLeaseContainer.java',l:'spring-vault-core 4.1.2',u:SV+'lease/SecretLeaseContainer.java#L481-L492',h:[8],
-  c:`VaultResponseSupport<Map<String, Object>> secrets = doGetSecrets(requestedSecret);
-…
-if (StringUtils.hasText(secrets.getLeaseId())) {
-    lease = Lease.of(secrets.getLeaseId(), Duration.ofSeconds(secrets.getLeaseDuration()),
-            secrets.isRenewable());
-} else if (isRotatingGenericSecret(requestedSecret, secrets)) {
-    lease = Lease.fromTimeToLive(Duration.ofSeconds(secrets.getLeaseDuration()));
-} else {
-    lease = Lease.none();
-}`,
-  n:'The container reads the secret once and looks only at the top-level lease fields. static-creds has no lease_id and a lease_duration of 0, so it lands on Lease.none(). The ttl inside data is never looked at.'},
- {f:'SecretLeaseContainer.java',l:'spring-vault-core 4.1.2',u:SV+'lease/SecretLeaseContainer.java#L507-L511',h:[2,3],
-  c:`private static boolean isRotatingGenericSecret(RequestedSecret requestedSecret,
-        VaultResponseSupport<Map<String, Object>> secrets) {
-    return Mode.ROTATE.equals(requestedSecret.getMode()) && !secrets.isRenewable()
-            && secrets.getLeaseDuration() > 0;
-}`,
-  n:'Asking in ROTATE mode wouldn’t help either: rotation also needs lease_duration > 0, and static-creds reports 0.'},
- {f:'SecretLeaseContainer.java',l:'spring-vault-core 4.1.2',u:SV+'lease/SecretLeaseContainer.java#L494-L501',h:[0,2,4,7],
-  c:`if (renewalScheduler.isLeaseRenewable(lease, requestedSecret)) {
-    scheduleLeaseRenewal(requestedSecret, lease, renewalScheduler);
-} else if (renewalScheduler.isLeaseRotateOnly(lease, requestedSecret)) {
-    scheduleLeaseRotation(requestedSecret, lease, renewalScheduler);
-} else if (lease.hasLeaseId()) {
-    renewalScheduler.associateLease(lease);
-}
-callback.accept(secrets, lease);`,
-  n:'Lease.none() is not renewable, not rotate-only and has no lease ID, so no timer is created. min-renewal and expiry-threshold are only passed to the two schedule… methods, which is why a 10 s setting changed nothing. The callback publishes a single SecretLeaseCreatedEvent, at startup.'},
- {f:'LeaseAwareVaultPropertySource.java',l:'spring-vault-core 4.1.2',u:SV+'env/LeaseAwareVaultPropertySource.java#L226-L246',h:[2,5],
-  c:`protected void handleLeaseEvent(SecretLeaseEvent leaseEvent, Map<String, Object> properties) {
-    …
-    if (leaseEvent instanceof SecretLeaseCreatedEvent created) {
-        Map<String, Object> secrets = doTransformProperties(flattenMap(created.getSecrets()));
-        …
-        properties.putAll(secrets);
-    }
-}`,
-  n:'Where events do arrive (dynamic roles), they only refill this PropertySource map. Spring Boot copied spring.datasource.username and password into the HikariDataSource when it built the bean, so the pool never sees later values. That’s the second reason extra code is needed.'}
-],
-tourB:[
- {f:'VaultDbCredentialsAutoConfiguration.java',l:'starter',u:ST+'VaultDbCredentialsAutoConfiguration.java',h:[2],
-  c:`@AutoConfiguration
-@ConditionalOnClass({ HikariDataSource.class, VaultOperations.class })
-@ConditionalOnProperty(prefix = "spring.cloud.vault.database", name = { "enabled", "static-role" }, havingValue = "true")
-@EnableConfigurationProperties(VaultDbCredentialsProperties.class)
-public class VaultDbCredentialsAutoConfiguration {
-    // beans: StaticCredentialStore, CredentialRefreshScheduler,
-    //        static BeanPostProcessor vaultCredentialHikariPostProcessor
-    …
-}`,
-  n:'Spring Boot finds this class through META-INF/spring/…AutoConfiguration.imports. It switches on only when the existing Spring Cloud Vault settings say "database" and "static role", so no new configuration is needed.'},
- {f:'VaultCredentialHikariPostProcessor.java',l:'starter',u:ST+'VaultCredentialHikariPostProcessor.java',h:[3,4,5,6],
-  c:`if (bean instanceof HikariDataSource hikari && hikari.getDataSource() == null) {
-    // (checks: pool not started yet, jdbc URL present)
-    …
-    hikari.setDataSource(new VaultCredentialDataSource(hikari.getJdbcUrl(), hikari.getDriverClassName(),
-            hikari.getDataSourceProperties(), store::getObject));
-    hikari.setUsername(null);
-    hikari.setPassword(null);
-}`,
-  n:'Runs before the pool starts. The bean stays a HikariDataSource; it just gets a source for its connections, and its own username and password are cleared.'},
- {f:'PoolBase.java',l:'HikariCP 7.1.0',u:'https://github.com/brettwooldridge/HikariCP/blob/HikariCP-7.1.0/src/main/java/com/zaxxer/hikari/pool/PoolBase.java#L367-L373',h:[5],
-  c:`final var credentials = getCredentials();
-final var username = credentials.getUsername();
-final var password = credentials.getPassword();
-…
-
-connection = (username == null) ? dataSource.getConnection() : dataSource.getConnection(username, password);`,
-  n:'This is why clearing the username matters: with none set, Hikari calls dataSource.getConnection() for every new physical connection, which lands in the starter’s code.'},
- {f:'VaultCredentialDataSource.java',l:'starter',u:ST+'VaultCredentialDataSource.java',h:[3,14],
-  c:`StaticCredentialStore credentialStore = store.get();
-StaticCredentials used = credentialStore.current();
-try {
-    return connect(used);
-}
-catch (SQLException ex) {
-    if (!isAuthenticationFailure(ex)) {      // SQLState class 28, e.g. 28P01
-        throw ex;
-    }
-    … newer = credentialStore.refreshAfterAuthFailure(used);
-    if (!newer) {
-        throw ex;
-    }
-    log.warn("Database refused the credentials …; retrying once …");
-    return connect(credentialStore.current());
-}`,
-  n:'Each new connection uses the credentials held right now. A wrong-password refusal re-reads Vault and retries exactly once; any other error passes through unchanged.'},
- {f:'StaticCredentialStore.java',l:'starter',u:ST+'StaticCredentialStore.java',h:[0,5],
-  c:`public synchronized boolean refreshAfterAuthFailure(StaticCredentials used) {
-    StaticCredentials c = current;
-    if (c != null && !c.sameSecretAs(used)) {
-        return true; // another thread already picked up newer credentials
-    }
-    if (c != null && Duration.between(c.fetchedAt(), clock.instant()).compareTo(minRereadInterval) < 0) {
-        …
-        return false;
-    }
-    refresh();
-    return !current.sameSecretAs(used);
-}`,
-  n:'synchronized, so ten connections failing together cause one Vault read, not ten. The 10 s limit keeps a genuinely wrong password from hammering Vault or the database.'},
- {f:'VaultStaticCredentialFetcher.java + CredentialRefreshScheduler.java',l:'starter',u:ST+'VaultStaticCredentialFetcher.java',h:[0,5],
-  c:`long ttlSeconds = (data.get("ttl") instanceof Number n) ? n.longValue() : 0L;
-return new StaticCredentials(username, password, Duration.ofSeconds(Math.max(ttlSeconds, 0L)), clock.instant());
-
-// CredentialRefreshScheduler
-static Duration nextDelay(Duration ttl, VaultDbCredentialsProperties properties) {
-    Duration delay = (ttl.isNegative() ? Duration.ZERO : ttl).plus(properties.readAfterRotation());
-    return (delay.compareTo(properties.maxCheckInterval()) > 0) ? properties.maxCheckInterval() : delay;
-}`,
-  n:'Here is the difference from SecretLeaseContainer: the starter reads ttl from inside data, the field Spring Vault ignores, and schedules the next read 2 s after it, capped at 5 minutes.'}
-]};
-Object.keys(TOURS).forEach(id=>{
- const box=document.getElementById(id),steps=TOURS[id];let i=0;
- const pre=box.querySelector('.tc'),dots=box.querySelector('.td');
- dots.innerHTML=steps.map(()=>'<i></i>').join('');
- const draw=()=>{const s=steps[i];
-  box.querySelector('.tf').textContent=s.f;box.querySelector('.tl').textContent=s.l;box.querySelector('.tu').href=s.u;
-  pre.textContent='';s.c.split('\n').forEach((line,k)=>{const sp=document.createElement('span');sp.textContent=line||' ';if(s.h.includes(k))sp.className='hl';pre.appendChild(sp);});
-  box.querySelector('.tn').textContent=s.n;box.querySelector('.tp').textContent=(i+1)+' / '+steps.length;
-  dots.querySelectorAll('i').forEach((d,k)=>d.classList.toggle('on',k===i));};
- box.querySelector('.tx').addEventListener('click',()=>{i=(i+1)%steps.length;draw();});
- box.querySelector('.tb').addEventListener('click',()=>{i=(i-1+steps.length)%steps.length;draw();});
- draw();
-});
-}
-</script>
 <script>
 {
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const whenVisible=(el,fn)=>{if(!('IntersectionObserver' in window)){fn(true);return;}const io=new IntersectionObserver(es=>es.forEach(e=>fn(e.isIntersecting)),{threshold:.35});io.observe(el);};
+const $=id=>document.getElementById(id);
 
-/* ---------- Hero loop ---------- */
-{
-const E={AV:[[156,140],[236,72]],VA:[[236,88],[182,160]],AD:[[156,182],[262,190]],VD:[[315,98],[315,148]]};
-const PH=[
- ['AV','ask','The app asks Vault for the database password.',{a:'—',v:'v1',d:'v1',hot:'V'}],
- ['VA','v1 + ttl','Vault answers: password v1, and how long until it changes (ttl).',{a:'v1',v:'v1',d:'v1',hot:'A'}],
- ['AD','connect v1','The app connects to PostgreSQL with v1.',{a:'v1',v:'v1',d:'v1',hot:'D'}],
- ['VD','rotate','The ttl runs out: Vault changes the password to v2. Nobody is told.',{a:'v1',v:'v2',d:'v2',hot:'D',rot:true}],
- ['AV','ask again','2 seconds later, the app asks Vault again.',{a:'v1',v:'v2',d:'v2',hot:'V'}],
- ['VA','v2 + ttl','Vault answers with v2.',{a:'v2',v:'v2',d:'v2',hot:'A'}],
- ['AD','connect v2','New connections use v2. No restart, no refusal.',{a:'v2',v:'v2',d:'v2',hot:'D'}]
-];
-const pk=document.getElementById('hpk'),pr=document.getElementById('hpkr'),pt=document.getElementById('hpkt'),tr=document.getElementById('htrail'),cap=document.getElementById('hcap'),btn=document.getElementById('hpause'),ring=document.getElementById('hring');
-let i=-1,timer=0,raf=0,run=!still,visible=true;
-function show(k){
- const [e,lab,c,s]=PH[k];cap.textContent=c;
- document.getElementById('hA').textContent='holds: '+s.a;document.getElementById('hV').textContent='password '+s.v;document.getElementById('hD').textContent='password '+s.d;
- document.querySelectorAll('#hero .hn').forEach(g=>g.classList.toggle('hot',g.dataset.n===s.hot));
- ring.classList.remove('on');if(s.rot){void ring.getBoundingClientRect();ring.classList.add('on');}
- pk.classList.toggle('rot',!!s.rot);pt.textContent=lab;const w=Math.max(48,pt.getComputedTextLength()+24);pr.setAttribute('x',-w/2);pr.setAttribute('width',w);
- const [A,B]=E[e];tr.setAttribute('d','M'+A[0]+' '+A[1]+'L'+B[0]+' '+B[1]);pk.setAttribute('opacity','1');
- const cx=x=>Math.min(400-w/2-2,Math.max(w/2+2,x));cancelAnimationFrame(raf);
- if(still){pk.setAttribute('transform','translate('+cx(B[0])+' '+B[1]+')');return;}
- const t0=performance.now(),f=t=>{let q=Math.min(1,(t-t0)/1000);q=q<.5?2*q*q:1-Math.pow(-2*q+2,2)/2;pk.setAttribute('transform','translate('+cx(A[0]+(B[0]-A[0])*q)+' '+(A[1]+(B[1]-A[1])*q)+')');if(q<1)raf=requestAnimationFrame(f);};
- raf=requestAnimationFrame(f);
-}
-const step=()=>{i=(i+1)%PH.length;show(i);};
-const sync=()=>{clearInterval(timer);timer=0;if(run&&visible){timer=setInterval(step,2300);}btn.textContent=run?'Pause':'Play';};
-btn.addEventListener('click',()=>{run=!run;if(run)step();sync();});
-step();sync();
-whenVisible(document.getElementById('hero'),v=>{visible=v;sync();});
-}
-
-/* ---------- Decision tree ---------- */
-{
-const tree=document.querySelector('#code .tree');
-if(tree){
- const parts=[tree.querySelector('.start'),...tree.querySelectorAll('.row'),tree.querySelector('.end')];
- const b=document.createElement('button');b.type='button';b.textContent='Play the decision';
- const wrap=document.createElement('div');wrap.className='ctrl';wrap.appendChild(b);tree.parentNode.insertBefore(wrap,tree);
- let t=[];
- const play=()=>{t.forEach(clearTimeout);t=[];tree.classList.add('anim');parts.forEach(p=>p.classList.remove('lit'));
-  parts.forEach((p,k)=>t.push(setTimeout(()=>p.classList.add('lit'),still?0:300+k*800)));};
- b.addEventListener('click',play);
- let done=false;whenVisible(tree,v=>{if(v&&!done){done=true;play();}});
-}
-}
-
-/* ---------- Timeline ---------- */
-{
-const X=s=>40+s*350/60, EV=[];for(let s=4;s<=56;s+=4)EV.push(s);
-const A=document.getElementById('tlA'),B=document.getElementById('tlB'),head=document.getElementById('tlHead');
-A.innerHTML=EV.map(s=>s<20?'<circle class="ev ok" data-s="'+s+'" cx="'+X(s)+'" cy="70" r="6"/>':
- '<g class="ev" data-s="'+s+'"><circle class="bad" cx="'+X(s)+'" cy="70" r="6"/><path d="M'+(X(s)-3)+' 67l6 6M'+(X(s)+3)+' 67l-6 6" stroke="#fff" stroke-width="1.6"/></g>').join('');
-B.innerHTML=EV.map(s=>s===20?'<g class="ev" data-s="20"><circle cx="'+X(s)+'" cy="154" r="9" fill="none" stroke="var(--warn)" stroke-width="2"/><circle class="ok" cx="'+X(s)+'" cy="154" r="5"/><text x="'+(X(s)-14)+'" y="180" text-anchor="end" class="ax">retried</text></g>':
- '<circle class="ev ok" data-s="'+s+'" cx="'+X(s)+'" cy="154" r="6"/>').join('');
-const evs=[...document.querySelectorAll('#tl .ev')],read=document.getElementById('tlRead'),sA=document.getElementById('tsA'),sB=document.getElementById('tsB');
-let raf=0;
-const at=sec=>{head.setAttribute('x1',X(sec));head.setAttribute('x2',X(sec));
- evs.forEach(e=>e.classList.toggle('on',+(e.dataset.s||22)<=sec));read.classList.toggle('on',sec>=22);
- sA.classList.toggle('on',sec>=60);sB.classList.toggle('on',sec>=60);};
-read.dataset.s='22';
-const play=()=>{cancelAnimationFrame(raf);if(still){at(60);return;}const t0=performance.now(),f=t=>{const sec=Math.min(60,(t-t0)/150);at(sec);if(sec<60)raf=requestAnimationFrame(f);};raf=requestAnimationFrame(f);};
-document.getElementById('tlplay').addEventListener('click',play);
-at(0);let done=false;whenVisible(document.getElementById('tl'),v=>{if(v&&!done){done=true;play();}});
-}
-
-/* ---------- Live simulator ---------- */
+/* ---------- Rotation simulator ---------- */
 {
 const PERIOD=12,AFTER=2,EVERY=3,MINRE=3;
-const $=id=>document.getElementById(id);
 let S,timer=0,run=true,visible=false;
-const reset=()=>{S={t:0,v:1,ttl:PERIOD,a:1,next:PERIOD+AFTER,last:0,on:true,pool:[1,1,1,1],idx:0,refused:0,log:[]};
- S.on=$('simon').checked;if(!S.on)S.next=Infinity;};
+const reset=()=>{S={t:0,v:1,ttl:PERIOD,a:1,next:PERIOD+AFTER,last:0,on:$('simon').checked,pool:[1,1,1,1],idx:0,refused:0,log:[]};if(!S.on)S.next=Infinity;};
 const log=(m,c)=>{S.log.unshift(['t='+String(S.t).padStart(2,' ')+'s  '+m,c]);S.log=S.log.slice(0,6);};
 const rotate=forced=>{S.v++;S.ttl=PERIOD;log((forced?'Forced rotation':'Vault rotates')+' → v'+S.v,'rot');};
 const read=why=>{S.a=S.v;S.last=S.t;S.next=S.t+S.ttl+AFTER;log(why+': app now holds v'+S.a,'read');};
@@ -858,20 +284,76 @@ const tick=()=>{S.t++;S.ttl--;if(S.ttl<=0)rotate(false);if(S.on&&S.t>=S.next)rea
 const draw=()=>{
  $('sV').textContent='v'+S.v;$('sTtl').style.width=(S.ttl/PERIOD*100)+'%';$('sTtlT').textContent='next rotation in '+S.ttl+' s';
  const A=$('sA');A.textContent='v'+S.a;A.className='big '+(S.a===S.v?'fresh':'stale');
- $('sNext').textContent=S.on?('next re-read in '+Math.max(0,S.next-S.t)+' s'):'starter off: never re-reads';
+ $('sNext').textContent=S.on?('next re-read in '+Math.max(0,S.next-S.t)+' s'):'never re-reads';
  $('sPool').innerHTML=S.pool.map((p,k)=>'<span class="'+(p==='x'?'bad':(p===S.v?'ok':''))+(k===S.lastSlot?' new':'')+'">'+(p==='x'?'✕':'v'+p)+'</span>').join('');
- $('sStat').textContent=S.refused+' refused that stayed refused';
+ $('sStat').textContent=S.refused+' refused for good';
  $('sLog').innerHTML=S.log.map(([m,c])=>'<li class="'+c+'">'+m.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</li>').join('');};
 const sync=()=>{clearInterval(timer);timer=0;if(run&&visible)timer=setInterval(tick,still?1000:650);$('simplay').textContent=run?'Pause':'Play';};
 $('simplay').addEventListener('click',()=>{run=!run;sync();});
 $('simforce').addEventListener('click',()=>{rotate(true);draw();});
-$('simon').addEventListener('change',e=>{S.on=e.target.checked;S.next=S.on?S.t+1:Infinity;log(S.on?'Starter switched on':'Starter switched off',S.on?'read':'bad');draw();});
+$('simon').addEventListener('change',e=>{S.on=e.target.checked;S.next=S.on?S.t+1:Infinity;log(S.on?'Re-reading switched on':'Re-reading switched off',S.on?'read':'bad');draw();});
 reset();log('Startup: app reads v1, ttl 12 s','read');draw();
 whenVisible($('sim'),v=>{visible=v;sync();});
 }
+
+/* ---------- Token chart ---------- */
+{
+const P=24,H=48,DT=1/60,READ=5/60;            // hours; the app reads Vault at least every 5 min
+const X=h=>34+h*(360/H),Y=v=>176-v*(156/P);
+const val=n=>document.querySelector('input[name='+n+']:checked').value;
+function simulate(o){
+ const R=o.early?23:5/3600;
+ const down=t=>t>=o.s&&t<o.s+o.l;
+ let tok={exp:P,next:P-R},lost=false,nextCall=0;
+ const pts=[[0,P]],ev=[];
+ for(let t=0;t<=H+1e-9;t+=DT){
+  if(tok&&t>=tok.exp-1e-9){tok=null;ev.push([t,'exp']);}
+  if(tok&&t>=tok.next-1e-9){
+   if(down(t)){ if(o.keep){ev.push([t,'kept',tok.exp-t]);tok.next=t+(P-R);} else {ev.push([t,'drop']);tok=null;} }
+   else { tok.exp=t+P;tok.next=t+P-R; ev.push([t,'renew']); }
+  }
+  if(!tok&&!lost&&t>=nextCall){
+   if(down(t)){nextCall=t+READ;}
+   else if(o.cert){tok={exp:t+P,next:t+P-R};ev.push([t,'login']);}
+   else {lost=true;ev.push([t,'nologin']);}
+  }
+  pts.push([t,tok?Math.max(0,tok.exp-t):0]);
+ }
+ return {pts,ev,lost};
+}
+const svg=$('tk');let raf=0;
+function draw(){
+ const o={early:val('ren')==='early',keep:val('str')==='keep',cert:val('log')==='cert',s:+$('oStart').value,l:+$('oLen').value};
+ $('oS').textContent=o.s;$('oL').textContent=o.l;
+ const r=simulate(o);
+ let g='';
+ for(let h=0;h<=H;h+=12)g+='<line class="grid" x1="'+X(h)+'" y1="18" x2="'+X(h)+'" y2="176"/><text class="ax" x="'+X(h)+'" y="192" text-anchor="'+(h===H?'end':h===0?'start':'middle')+'">'+h+' h</text>';
+ for(const v of [0,12,24])g+='<text class="ax" x="28" y="'+(Y(v)+4)+'" text-anchor="end">'+v+'h</text>';
+ g+='<text class="ax" x="34" y="12">time left on the token</text><text class="ax" x="394" y="206" text-anchor="end">hours since startup</text>';
+ if(o.l>0){const e=Math.min(H,o.s+o.l),right=e<40;g+='<rect class="out" x="'+X(o.s)+'" y="18" width="'+(X(e)-X(o.s))+'" height="158"/><text class="ax" x="'+(right?X(e)+4:X(o.s)-4)+'" y="'+(Y(0)-6)+'" text-anchor="'+(right?'start':'end')+'" style="fill:var(--warn)">Vault down</text>';}
+ const d=r.pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
+ g+='<clipPath id="tkc"><rect id="tkcr" x="0" y="0" width="0" height="210"/></clipPath><g clip-path="url(#tkc)"><path class="ttl" d="'+d+'"/>';
+ const col={renew:'var(--acc)',login:'var(--acc)',kept:'var(--mute)',drop:'var(--warn)',exp:'var(--warn)',nologin:'var(--warn)'};
+ r.ev.forEach(([t,k,left])=>{if(k==='renew'&&o.early)return;const y=k==='kept'?Y(left):(k==='renew'||k==='login')?Y(P):Y(0);g+='<circle cx="'+X(t).toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+(k==='renew'?3:5)+'" fill="'+col[k]+'"/>';});
+ if(o.early)g+='<text class="ax" x="'+X(1)+'" y="'+(Y(P)+24)+'">renewed every hour</text>';
+ g+='</g>';
+ svg.innerHTML=g;
+ const n=k=>r.ev.filter(e=>e[1]===k).length,drops=n('drop')+n('exp'),kept=n('kept'),logins=n('login');
+ let msg,bad=false;
+ if(r.lost){const t=r.ev.find(e=>e[1]==='nologin')[0],d=r.ev.find(e=>e[1]==='drop'||e[1]==='exp')[0];msg='The token was '+(r.ev.some(e=>e[1]==='drop')?'dropped':'left to expire')+' at hour '+d.toFixed(1)+', and the new login with the used secret ID failed at hour '+t.toFixed(1)+'. From then on the app has no Vault access; it breaks at the next password rotation.';bad=true;}
+ else if(drops){msg='The token was lost (dropped or expired) '+drops+(drops>1?' times':' time')+' and the app logged in again '+logins+(logins>1?' times':' time')+'. That worked only because the login credential was still valid.';bad=true;}
+ else if(kept){msg=kept+' renewal'+(kept>1?'s':'')+' failed during the outage, but the token was kept and renewed once Vault came back. No new login.';}
+ else msg='No renewal fell inside the outage: the token was simply renewed. Move the outage to cover a renewal.';
+ const v=$('tkv');v.textContent=msg;v.className='verdict'+(bad?' bad':'');
+ cancelAnimationFrame(raf);const cr=$('tkcr');
+ if(still){cr.setAttribute('width',400);return;}
+ const t0=performance.now(),f=t=>{const q=Math.max(0,Math.min(1,(t-t0)/1400));cr.setAttribute('width',(400*q).toFixed(1));if(q<1)raf=requestAnimationFrame(f);};raf=requestAnimationFrame(f);
+}
+document.querySelectorAll('#tokfig input').forEach(i=>i.addEventListener(i.type==='range'?'input':'change',draw));
+let done=false;whenVisible($('tokfig'),v=>{if(v&&!done){done=true;draw();}});
+draw();
+}
 }
 </script>
-
-
 </body>
 </html>
