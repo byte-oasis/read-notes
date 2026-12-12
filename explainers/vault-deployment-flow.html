@@ -348,12 +348,14 @@ function simulate(o){
  const down=t=>t>=o.s&&t<o.s+o.l;
  let tok={exp:P,next:P-R},lost=false,nextCall=0;
  const pts=[[0,P]],ev=[];
- for(let t=0;t<=H+1e-9;t+=DT){
-  if(tok&&t>=tok.exp-1e-9){tok=null;ev.push([t,'exp']);}
-  if(tok&&t>=tok.next-1e-9){
-   if(down(t)){ if(o.keep){ev.push([t,'kept',tok.exp-t]);tok.next=t+(P-R);} else {ev.push([t,'drop']);tok=null;} }
-   else { tok.exp=t+P;tok.next=t+P-R; ev.push([t,'renew']); }
+ for(let m=0;m<=H*60;m++){const t=m/60;
+  // renewal first, at its exact scheduled time (it can fall in the same step as the expiry)
+  while(tok&&tok.next<=t+1e-9&&tok.next<tok.exp){
+   const rt=tok.next;
+   if(down(rt)){ if(o.keep){ev.push([rt,'kept',tok.exp-rt]);tok.next=rt+(P-R);} else {ev.push([rt,'drop']);tok=null;} }
+   else { tok.exp=rt+P;tok.next=rt+P-R;ev.push([rt,'renew']); }
   }
+  if(tok&&t>=tok.exp-1e-9){ev.push([tok.exp,'exp']);tok=null;}
   if(!tok&&!lost&&t>=nextCall){
    if(down(t)){nextCall=t+READ;}
    else if(o.cert){tok={exp:t+P,next:t+P-R};ev.push([t,'login']);}
@@ -385,7 +387,7 @@ function draw(){
  if(r.lost){const t=r.ev.find(e=>e[1]==='nologin')[0],d=r.ev.find(e=>e[1]==='drop'||e[1]==='exp')[0];msg='The token was '+(r.ev.some(e=>e[1]==='drop')?'dropped':'left to expire')+' at hour '+d.toFixed(1)+', and the new login with the used secret ID failed at hour '+t.toFixed(1)+'. From then on the app has no Vault access; it breaks at the next password rotation.';bad=true;}
  else if(drops){msg='The token was lost (dropped or expired) '+drops+(drops>1?' times':' time')+' and the app logged in again '+logins+(logins>1?' times':' time')+'. That worked only because the login credential was still valid.';bad=true;}
  else if(kept){msg=kept+' renewal'+(kept>1?'s':'')+' failed during the outage, but the token was kept and renewed once Vault came back. No new login.';}
- else msg='No renewal fell inside the outage: the token was simply renewed. Move the outage to cover a renewal.';
+ else msg='No renewal fell inside the outage, so every renewal worked and gave the token another full 24 h. '+(o.cert?'':'The used secret ID never mattered: renewing uses the token itself, not the secret ID. ')+'Move the outage over a renewal to see what goes wrong.';
  const v=$('tkv');v.textContent=msg;v.className='verdict'+(bad?' bad':'');
  cancelAnimationFrame(raf);const cr=$('tkcr');
  if(still){cr.setAttribute('width',400);return;}
