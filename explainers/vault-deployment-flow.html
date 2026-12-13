@@ -113,10 +113,25 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
 #rt .head{stroke:var(--ink);stroke-width:1.5}
 #rt .x{stroke:#fff;stroke-width:1.8}
 .seg{display:inline-flex;flex-wrap:wrap;border:1.5px solid var(--ink)}.seg button{border:0;border-radius:0;min-height:40px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#arch{width:100%;max-width:680px;height:auto;display:block;margin:4px auto 0;background:var(--plane);border-radius:8px}
+#arch text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
+#arch .box{fill:var(--bg);stroke:var(--ink);stroke-width:1.4;transition:fill .25s,stroke .25s}
+#arch .box.spring{stroke-dasharray:5 3;stroke:var(--mute)}
+#arch .n.on .box{fill:var(--hi);stroke:var(--acc);stroke-width:2}
+#arch .n.err .box{fill:color-mix(in srgb,var(--warn) 15%,var(--bg));stroke:var(--warn);stroke-width:2}
+#arch .nt{font-size:11px;font-weight:700}#arch .ns{font-size:10px;fill:var(--mute)}
+#arch .n.on .nt,#arch .n.on .ns{fill:var(--hiink)}
+#arch .el{font-size:10px;fill:var(--mute);transition:fill .2s}#arch .el.on{fill:var(--acc);font-weight:600}#arch .el.err{fill:var(--warn);font-weight:600}
+#arch .edge{fill:none;stroke:var(--mute);stroke-width:1.5;opacity:.45;transition:stroke .25s,opacity .25s}
+#arch .edge.on{stroke:var(--acc);stroke-width:2.3;opacity:1}
+#arch .edge.err{stroke:var(--warn);stroke-width:2.3;opacity:1}
+#arch .edge.anim{stroke-dasharray:6 4;animation:flow .9s linear infinite}
+#arch .pkt{fill:var(--acc);opacity:0;transition:opacity .2s}#arch .pkt.on{opacity:1}#arch .pkt.err{fill:var(--warn)}
+@keyframes flow{to{stroke-dashoffset:-20}}
 @media(max-width:600px){.clocks,.resp,.two,.opts{grid-template-columns:minmax(0,1fr)}}
 </style>
 <header>
-  <p class="meta">Explainer · rewritten 13 December 2026 for dynamic credentials · Sources: <a href="https://github.com/byte-oasis/vault-database-poc">vault-database-poc</a>, Spring Vault 4.1.2, Spring Cloud Vault 5.1.0 and Vault 1.20 source</p>
+  <p class="meta">Explainer · rewritten 13 December 2026 for dynamic credentials · Sources: <a href="https://github.com/byte-oasis/vault-database-poc">vault-database-poc</a>, <a href="https://github.com/byte-oasis/vault-credential-starter">vault-credential-starter</a>, Spring Vault 4.1.2, Spring Cloud Vault 5.1.0 and Vault 1.20 source</p>
   <h1>Dynamic database credentials and the Vault token: how both work</h1>
   <p class="lede">For engineers running a Spring Boot app that gets its PostgreSQL user from a Vault dynamic role. This note covers only two mechanisms: how each database user's lease is renewed and replaced, and how the app's own Vault token stays alive.</p>
   <div class="core" role="note"><small>CORE IDEA</small><p>Two clocks run: each <mark>database user's lease</mark> runs out, and so does the app's <mark>token</mark>, which those leases belong to.</p></div>
@@ -126,7 +141,7 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
   </div>
 </header>
 <nav class="toc" aria-label="Sections">
-  <a href="#rotation">1. The lease</a><a href="#token">2. The token</a><a href="#together">3. How the two meet</a><a href="#numbers">Numbers at a glance</a>
+  <a href="#rotation">1. The lease</a><a href="#token">2. The token</a><a href="#together">3. How the two meet</a><a href="#starter">4. Starter code design</a><a href="#numbers">Numbers at a glance</a>
 </nav>
 
 <section id="rotation">
@@ -240,6 +255,55 @@ explicit_max_ttl 0     <span class="mute">no hard cap</span></pre><p>A <b>period
   </table>
   <p>With static roles a lost token stayed hidden until the next rotation, days later. With dynamic credentials it shows up within one lease, so the token's health matters more, and the starter checks it at startup and reports the time left on the lease.</p>
   <div class="call"><b>Core idea</b>The database user lives only as long as its lease, and the lease only as long as the token.</div>
+</section>
+
+
+<section id="starter">
+  <h2>4. Starter code design</h2>
+  <p><code>com.byteoasis:vault-credential-starter</code> (Spring Boot 4.2, Spring Cloud Vault <code>2026.0.x</code>, Java 21) does not replace Spring Vault's token or lease machinery. Instead, five small classes sit alongside <code>SessionManager</code> and <code>SecretLeaseContainer</code>, watching their lifecycle events, bridging token re-logins into fresh database leases, and updating HikariCP in place.</p>
+
+  <h3>Wiring and classes</h3>
+  <p>Spring Boot loads <code>VaultCredentialAutoConfiguration</code> via <code>META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports</code> whenever <code>SessionManager</code> and <code>SecretLeaseContainer</code> are on the classpath and both <code>vault.credential.enabled</code> and <code>spring.cloud.vault.enabled</code> are true. The database credential path resolves from <code>vault.credential.database.path</code> or defaults to <code>${spring.cloud.vault.database.backend:database}/creds/${spring.cloud.vault.database.role}</code> (backing off if <code>static-role=true</code>). A nested <code>HikariConfiguration</code> registers <code>HikariCredentialUpdater</code> only when <code>HikariDataSource</code> is present.</p>
+  <table class="map">
+    <thead><tr><th>Class</th><th>Role in the starter</th></tr></thead>
+    <tbody>
+      <tr><td><code>VaultCredentialAutoConfiguration</code></td><td>Registers watcher, rotator and updater beans conditionally; warns when <code>authentication=TOKEN</code> or <code>config.lifecycle.enabled=false</code>; resolves the Vault credential path.</td></tr>
+      <tr><td><code>VaultCredentialProperties</code></td><td>Binds <code>vault.credential.*</code>: master toggle, <code>token.enabled</code>, <code>token.eager-relogin</code>, and <code>database.*</code> (<code>enabled</code>, <code>path</code>, keys, rotation triggers).</td></tr>
+      <tr><td><code>VaultTokenLifecycleWatcher</code></td><td>Subscribes to <code>AuthenticationEventPublisher</code> on <code>SessionManager</code>; logs renewals/errors, triggers eager re-login on <code>LoginTokenExpiredEvent</code>, and notifies <code>TokenChangeListener</code>s when <code>AfterLoginEvent</code> yields a new token.</td></tr>
+      <tr><td><code>DatabaseCredentialRotator</code></td><td>Listens to <code>SecretLeaseContainer</code> and implements <code>TokenChangeListener</code>; upgrades an expired startup <code>RENEW</code> lease into a <code>ROTATE</code> secret, rotates on token change, calls the updater, and publishes <code>DatabaseCredentialsRotatedEvent</code>.</td></tr>
+      <tr><td><code>HikariCredentialUpdater</code></td><td>Default <code>DatabaseCredentialUpdater</code>; unwraps the primary <code>DataSource</code> to <code>HikariDataSource</code>, sets username and password on <code>HikariConfigMXBean</code>, and calls <code>HikariPoolMXBean.softEvictConnections()</code>.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="sim" id="stfig">
+    <h4>Trace it: how events travel through the starter</h4>
+    <p class="small mute">Dashed boxes are Spring Vault and HikariCP; solid boxes are classes in <code>vault-credential-starter</code>. Pick a scenario and step through how each call fires.</p>
+    <div class="ctrl"><span class="seg" role="group" aria-label="Scenario"><button type="button" data-s="lease" aria-pressed="true">Lease max TTL</button><button type="button" data-s="token" aria-pressed="false">Token max TTL</button><button type="button" data-s="boot" aria-pressed="false">Startup wiring</button></span></div>
+    <svg id="arch" viewBox="0 0 680 315" role="img" aria-label="Architecture diagram showing Spring Vault SessionManager, SecretLeaseContainer, and HikariDataSource connected to VaultTokenLifecycleWatcher, DatabaseCredentialRotator, and HikariCredentialUpdater"></svg>
+    <p class="stepcap" id="scap" aria-live="polite"></p>
+    <div class="ctrl"><button type="button" id="sback">Back</button><button type="button" id="snext">Next</button><button type="button" id="splay">Play</button><span class="small mute" id="sn"></span></div>
+    <div class="legend"><span><i style="background:var(--mute)"></i>Spring Vault / HikariCP (dashed)</span><span><i style="background:var(--ink)"></i>Starter class (solid)</span><span><i style="background:var(--acc)"></i>Active call / new credential</span><span><i style="background:var(--warn)"></i>Expiry / trigger event</span></div>
+  </div>
+
+  <h3>Four subtle design choices</h3>
+  <ol class="rules">
+    <li><b>Lazy <code>ObjectProvider</code> + <code>SmartInitializingSingleton</code>:</b> Dependencies on <code>SessionManager</code>, <code>SecretLeaseContainer</code> and <code>DataSource</code> are resolved via <code>ObjectProvider</code> and wired in <code>afterSingletonsInstantiated()</code>, after all singletons exist, avoiding circular references and startup ordering races.</li>
+    <li><b>Assign <code>rotatingSecret</code> before <code>addRequestedSecret(secret)</code>:</b> Inside <code>synchronized (monitor)</code>, <code>DatabaseCredentialRotator</code> stores the new <code>RequestedSecret.rotating(path)</code> first because <code>SecretLeaseContainer</code> fetches from Vault and fires <code>SecretLeaseCreatedEvent</code> synchronously on the calling thread.</li>
+    <li><b>Silence errors from the superseded startup lease:</b> Once <code>rotatingSecret</code> takes over, the original <code>RENEW</code>-mode lease still dies in the background; <code>onLeaseError</code> ignores errors whose source is no longer <code>rotatingSecret</code> so logs stay clean.</li>
+    <li><b>Daemon re-login thread and safe shutdown:</b> <code>LoginTokenExpiredEvent</code> dispatches <code>getSessionToken()</code> to a dedicated daemon single-thread executor (<code>vault-token-relogin</code>) so Spring Vault's scheduler is never blocked, and <code>destroy()</code> nulls active references rather than relying on version-specific listener removal calls.</li>
+  </ol>
+
+  <h3>Extension points</h3>
+  <table class="map">
+    <thead><tr><th>Hook</th><th>When to use it</th></tr></thead>
+    <tbody>
+      <tr><td><code>DatabaseCredentialUpdater</code></td><td>Register your own bean to rotate multiple data sources or non-Hikari connection pools instead of the primary <code>HikariDataSource</code>.</td></tr>
+      <tr><td><code>TokenChangeListener</code></td><td>Subscribe to Vault re-login events if your app manages other token-bound secrets or leases alongside the database role.</td></tr>
+      <tr><td><code>DatabaseCredentialsRotatedEvent</code></td><td>Attach a Spring <code>@EventListener</code> for metrics or audit logs (carries <code>path</code>, <code>previousUsername</code>, <code>username</code>, <code>leaseId</code>, <code>leaseDuration</code>, <code>reason</code>; never the password).</td></tr>
+      <tr><td><code>DatabaseCredentialRotator#rotateNow(reason)</code></td><td>Inject the rotator to trigger an immediate out-of-band credential rotation (for example from an operator or admin endpoint).</td></tr>
+    </tbody>
+  </table>
+  <div class="call"><b>Core idea</b>The starter never replaces Spring Vault: it watches both clocks through their event hooks, bridges a token re-login into a fresh database lease, and swaps HikariCP credentials in place.</div>
 </section>
 
 
@@ -402,6 +466,142 @@ function draw(){
 document.querySelectorAll('#tokfig input').forEach(i=>i.addEventListener(i.type==='range'?'input':'change',draw));
 let done=false;whenVisible($('tokfig'),v=>{if(v&&!done){done=true;draw();}});
 draw();
+}
+
+/* ---------- Starter code architecture tracer ---------- */
+{
+const SVG_NS='http://www.w3.org/2000/svg';
+const NODES=[
+ {id:'n-sm',x:16,y:22,w:186,h:62,t:'SessionManager',s:'Spring Vault · auth events',spring:true},
+ {id:'n-slc',x:247,y:22,w:186,h:62,t:'SecretLeaseContainer',s:'Spring Vault · RENEW / ROTATE',spring:true},
+ {id:'n-hk',x:478,y:22,w:186,h:62,t:'HikariDataSource',s:'ConfigMXBean + PoolMXBean',spring:true},
+ {id:'n-tw',x:16,y:175,w:186,h:62,t:'VaultTokenLifecycleWatcher',s:'eager re-login + fan-out',spring:false},
+ {id:'n-rot',x:247,y:175,w:186,h:62,t:'DatabaseCredentialRotator',s:'lease + token listener',spring:false},
+ {id:'n-up',x:478,y:175,w:186,h:62,t:'HikariCredentialUpdater',s:'DatabaseCredentialUpdater',spring:false},
+ {id:'n-ev',x:235,y:268,w:210,h:30,rx:15,t:'DatabaseCredentialsRotatedEvent',s:'',spring:false}
+];
+const EDGES=[
+ {id:'e-sm-tw',d:'M 95 84 L 95 175',lx:88,ly:132,anc:'end',l:['auth events']},
+ {id:'e-tw-sm',d:'M 135 175 L 135 84',lx:142,ly:132,anc:'start',l:['getSessionToken()']},
+ {id:'e-tw-rot',d:'M 202 206 L 247 206',lx:224.5,ly:197,anc:'middle',l:['token','changed']},
+ {id:'e-slc-rot',d:'M 318 84 L 318 175',lx:311,ly:132,anc:'end',l:['lease events']},
+ {id:'e-rot-slc',d:'M 362 175 L 362 84',lx:369,ly:132,anc:'start',l:['addSecret /','rotate']},
+ {id:'e-rot-up',d:'M 433 206 L 478 206',lx:455.5,ly:197,anc:'middle',l:['update()']},
+ {id:'e-up-hk',d:'M 571 175 L 571 84',lx:579,ly:127,anc:'start',l:['set creds +','softEvict']},
+ {id:'e-rot-ev',d:'M 340 237 L 340 268',lx:348,ly:256,anc:'start',l:['publish']}
+];
+const S={
+ lease:[
+  {on:[],err:['n-slc'],eOn:[],eErr:['e-slc-rot'],pkt:'e-slc-rot',pktErr:true,
+   cap:'1. Startup lease hits max_ttl: SecretLeaseContainer fires SecretLeaseExpiredEvent in RENEW mode on the database credential path.'},
+  {on:['n-rot'],err:['n-slc'],eOn:['e-slc-rot'],eErr:[],pkt:'e-slc-rot',
+   cap:'2. DatabaseCredentialRotator.onLeaseEvent() matches the path, confirms Mode.RENEW and no rotatingSecret yet, and calls rotateNow().'},
+  {on:['n-rot','n-slc'],err:[],eOn:['e-rot-slc'],eErr:[],pkt:'e-rot-slc',
+   cap:'3. Inside synchronized(monitor), rotateNow() assigns rotatingSecret = RequestedSecret.rotating(path) before calling container.addRequestedSecret(secret).'},
+  {on:['n-slc','n-rot'],err:[],eOn:['e-slc-rot'],eErr:[],pkt:'e-slc-rot',
+   cap:'4. SecretLeaseContainer fetches a new user from Vault synchronously and emits SecretLeaseCreatedEvent; source == rotatingSecret matches.'},
+  {on:['n-rot','n-up','n-hk'],err:[],eOn:['e-rot-up','e-up-hk'],eErr:[],pkt:'e-up-hk',
+   cap:'5. HikariCredentialUpdater unwraps HikariDataSource, updates username/password on HikariConfigMXBean, and calls softEvictConnections().'},
+  {on:['n-rot','n-ev'],err:[],eOn:['e-rot-ev'],eErr:[],pkt:'e-rot-ev',
+   cap:'6. DatabaseCredentialRotator logs the user swap and publishes DatabaseCredentialsRotatedEvent (never containing the password).'}
+ ],
+ token:[
+  {on:[],err:['n-sm'],eOn:[],eErr:['e-sm-tw'],pkt:'e-sm-tw',pktErr:true,
+   cap:'1. Vault token reaches max TTL: LifecycleAwareSessionManager fires LoginTokenExpiredEvent to its AuthenticationListeners.'},
+  {on:['n-tw','n-sm'],err:[],eOn:['e-tw-sm'],eErr:[],pkt:'e-tw-sm',
+   cap:'2. VaultTokenLifecycleWatcher (with eagerRelogin=true) dispatches getSessionToken() onto its daemon vault-token-relogin thread.'},
+  {on:['n-sm','n-tw'],err:[],eOn:['e-sm-tw'],eErr:[],pkt:'e-sm-tw',
+   cap:'3. SessionManager re-authenticates (AppRole/Cert) and fires AfterLoginEvent; the watcher sees a different token string and notifies listeners.'},
+  {on:['n-tw','n-rot'],err:[],eOn:['e-tw-rot'],eErr:[],pkt:'e-tw-rot',
+   cap:'4. DatabaseCredentialRotator.onTokenChanged() calls rotateNow("Vault token re-login") so the DB lease moves to the new token before the old one dies.'},
+  {on:['n-rot','n-slc'],err:[],eOn:['e-rot-slc'],eErr:[],pkt:'e-rot-slc',
+   cap:'5. Rotator calls addRequestedSecret(secret) on first rotation, or container.rotate(rotatingSecret) on subsequent token changes.'},
+  {on:['n-rot','n-up','n-hk','n-ev'],err:[],eOn:['e-slc-rot','e-rot-up','e-up-hk','e-rot-ev'],eErr:[],pkt:'e-up-hk',
+   cap:'6. SecretLeaseCreatedEvent updates HikariCP via HikariCredentialUpdater and emits DatabaseCredentialsRotatedEvent.'}
+ ],
+ boot:[
+  {on:['n-tw','n-rot','n-up'],err:[],eOn:[],eErr:[],pkt:null,
+   cap:'1. AutoConfiguration.imports loads VaultCredentialAutoConfiguration, creating the watcher, rotator and HikariCredentialUpdater beans with lazy ObjectProviders.'},
+  {on:['n-sm','n-tw'],err:[],eOn:['e-tw-sm','e-sm-tw'],eErr:[],pkt:'e-sm-tw',
+   cap:'2. SmartInitializingSingleton.afterSingletonsInstantiated() on VaultTokenLifecycleWatcher caches the initial token and attaches auth/error listeners.'},
+  {on:['n-slc','n-rot'],err:[],eOn:['e-slc-rot'],eErr:[],pkt:'e-slc-rot',
+   cap:'3. afterSingletonsInstantiated() on DatabaseCredentialRotator attaches LeaseListener and LeaseErrorListener for ${backend}/creds/${role}.'},
+  {on:['n-hk','n-up'],err:[],eOn:['e-rot-up','e-up-hk'],eErr:[],pkt:null,
+   cap:'4. HikariDataSource starts with the initial Vault credentials from Spring Cloud Vault; HikariCredentialUpdater stands ready to unwrap it on first rotation.'},
+  {on:['n-sm','n-slc','n-tw','n-rot','n-up','n-hk'],err:[],eOn:['e-sm-tw','e-slc-rot','e-tw-rot','e-rot-up','e-up-hk'],eErr:[],pkt:null,
+   cap:'5. Steady state: Spring Vault renews both clocks in the background while the starter waits for max TTL or token replacement.'}
+ ]
+};
+const svg=$('arch'),cap=$('scap'),num=$('sn'),playB=$('splay');
+let sc='lease',idx=0,playing=false,timer=0,pktRaf=0;
+function buildArch(){
+ let g='<defs>'
+  +'<marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--mute)"/></marker>'
+  +'<marker id="arr-on" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--acc)"/></marker>'
+  +'<marker id="arr-err" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--warn)"/></marker>'
+  +'</defs>';
+ EDGES.forEach(e=>{
+  g+='<path id="'+e.id+'" class="edge" d="'+e.d+'" marker-end="url(#arr)"/>';
+  e.l.forEach((line,li)=>{
+   g+='<text class="el" data-e="'+e.id+'" x="'+e.lx+'" y="'+(e.ly+li*12)+'" text-anchor="'+e.anc+'">'+line+'</text>';
+  });
+ });
+ NODES.forEach(n=>{
+  const rx=n.rx||8,cy=n.s?(n.y+26):(n.y+19);
+  g+='<g id="'+n.id+'" class="n"><rect class="box'+(n.spring?' spring':'')+'" x="'+n.x+'" y="'+n.y+'" width="'+n.w+'" height="'+n.h+'" rx="'+rx+'"/>'
+   +'<text class="nt" x="'+(n.x+n.w/2)+'" y="'+cy+'" text-anchor="middle">'+n.t+'</text>'
+   +(n.s?'<text class="ns" x="'+(n.x+n.w/2)+'" y="'+(n.y+44)+'" text-anchor="middle">'+n.s+'</text>':'')
+   +'</g>';
+ });
+ g+='<circle id="apkt" class="pkt" cx="0" cy="0" r="4.5"/>';
+ svg.innerHTML=g;
+}
+function renderStep(animate){
+ const steps=S[sc];idx=Math.max(0,Math.min(steps.length-1,idx));
+ const st=steps[idx];
+ cap.textContent=st.cap;
+ num.textContent='Step '+(idx+1)+' of '+steps.length;
+ NODES.forEach(n=>{
+  const el=$(n.id);
+  el.classList.toggle('on',st.on.includes(n.id));
+  el.classList.toggle('err',st.err.includes(n.id));
+ });
+ EDGES.forEach(e=>{
+  const el=$(e.id),isOn=st.eOn.includes(e.id),isErr=st.eErr.includes(e.id);
+  el.classList.toggle('on',isOn);
+  el.classList.toggle('err',isErr);
+  el.classList.toggle('anim',(isOn||isErr)&&!still);
+  el.setAttribute('marker-end',isErr?'url(#arr-err)':isOn?'url(#arr-on)':'url(#arr)');
+  svg.querySelectorAll('.el[data-e="'+e.id+'"]').forEach(t=>{
+   t.classList.toggle('on',isOn);
+   t.classList.toggle('err',isErr);
+  });
+ });
+ cancelAnimationFrame(pktRaf);
+ const pkt=$('apkt');
+ if(!animate||still||!st.pkt){pkt.classList.remove('on','err');return;}
+ const path=$(st.pkt);
+ if(!path||typeof path.getTotalLength!=='function'){pkt.classList.remove('on','err');return;}
+ const len=path.getTotalLength(),t0=performance.now(),dur=650;
+ pkt.classList.add('on');pkt.classList.toggle('err',!!st.pktErr);
+ const tick=now=>{
+  const q=Math.min(1,(now-t0)/dur),pt=path.getPointAtLength(len*q);
+  pkt.setAttribute('cx',pt.x.toFixed(1));pkt.setAttribute('cy',pt.y.toFixed(1));
+  if(q<1)pktRaf=requestAnimationFrame(tick);
+ };
+ pktRaf=requestAnimationFrame(tick);
+}
+const stopS=()=>{playing=false;clearTimeout(timer);playB.textContent='Play';};
+const loopS=()=>{if(!playing)return;if(idx>=S[sc].length-1){stopS();return;}idx++;renderStep(true);timer=setTimeout(loopS,still?4000:4300);};
+playB.addEventListener('click',()=>{if(playing){stopS();return;}playing=true;playB.textContent='Pause';if(idx>=S[sc].length-1){idx=0;renderStep(false);}timer=setTimeout(loopS,500);});
+$('snext').addEventListener('click',()=>{stopS();idx++;renderStep(true);});
+$('sback').addEventListener('click',()=>{stopS();idx--;renderStep(false);});
+document.querySelectorAll('#stfig .seg button').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('#stfig .seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+ sc=b.dataset.s;stopS();idx=0;renderStep(true);
+}));
+buildArch();renderStep(false);
+let sAuto=false;whenVisible($('stfig'),v=>{if(v&&!sAuto&&!still){sAuto=true;playing=true;playB.textContent='Pause';timer=setTimeout(loopS,900);}if(!v&&playing)stopS();});
 }
 }
 </script>
