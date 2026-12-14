@@ -15,4 +15,5 @@ One-page HTML explainers of things I've read, each built around the one shift th
 
 | Plan | What it covers | Date |
 |---|---|---|
+| [Mount Kinabalu, hour by hour](travel/kinabalu-plan.html) | Six-day solo climb from Hong Kong: timed blocks, hard deadlines, Plan B branches, checked in four review rounds | 2026-12-14 |
 | [Where to sleep on a mountain next](travel/mountain-stays.html) | Mountain huts and summit stays in Japan and beyond: three picks, seven more options, and what to check before booking | 2026-12-09 |
