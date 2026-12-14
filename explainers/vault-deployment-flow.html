@@ -128,6 +128,14 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
 #arch .edge.anim{stroke-dasharray:6 4;animation:flow .9s linear infinite}
 #arch .pkt{fill:var(--acc);opacity:0;transition:opacity .2s}#arch .pkt.on{opacity:1}#arch .pkt.err{fill:var(--warn)}
 @keyframes flow{to{stroke-dashoffset:-20}}
+#ws{width:100%;max-width:720px;height:auto;display:block;margin:4px auto 0;background:var(--plane);border-radius:8px}
+#ws text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
+#ws .hd{font-size:15px;font-weight:600}#ws .sub{font-size:12px;fill:var(--mute)}#ws .lb{font-size:12.5px}
+#ws .old{opacity:.5}
+@media (prefers-reduced-motion:no-preference){#ws .draw{stroke-dasharray:420;stroke-dashoffset:420;animation:wd .7s ease-out forwards}#ws .fade{opacity:0;animation:wf .5s .25s forwards}}
+@keyframes wd{to{stroke-dashoffset:0}}@keyframes wf{to{opacity:1}}
+.wchip{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:6px}
+.wchip.ok{background:var(--hi);color:var(--hiink)}.wchip.warn{background:light-dark(#f6e7c8,#4a3a12);color:light-dark(#6b4a00,#f3d58a)}.wchip.bad{background:var(--warn);color:var(--bg)}
 @media(max-width:600px){.clocks,.resp,.two,.opts{grid-template-columns:minmax(0,1fr)}}
 </style>
 <header>
@@ -141,7 +149,7 @@ table.map th{font-size:13px;color:var(--mute);font-weight:500}
   </div>
 </header>
 <nav class="toc" aria-label="Sections">
-  <a href="#rotation">1. The lease</a><a href="#token">2. The token</a><a href="#together">3. How the two meet</a><a href="#starter">4. Starter code design</a><a href="#numbers">Numbers at a glance</a>
+  <a href="#rotation">1. The lease</a><a href="#token">2. The token</a><a href="#stories">3. Who tells whom</a><a href="#together">4. How the two meet</a><a href="#starter">4. Starter code design</a><a href="#numbers">Numbers at a glance</a>
 </nav>
 
 <section id="rotation">
@@ -239,8 +247,22 @@ explicit_max_ttl 0     <span class="mute">no hard cap</span></pre><p>A <b>period
   <div class="call"><b>Core idea</b>The token runs down; renewals top it up. Keep it through network errors, renew early, and make sure a fresh login would still work.</div>
 </section>
 
+<section id="stories">
+  <h2>3. Who tells whom, step by step</h2>
+  <p>The same mechanisms as four short stories. Four columns: Vault, Spring Vault, the starter and the connection pool. Each click adds one message, in plain words. Switch between our starter (<code>vault-database-poc</code>) and <code>vault-credential-starter</code>, which leaves the database lease to Spring Vault and only reacts to its signals.</p>
+  <div class="sim" id="who">
+    <div class="ctrl"><span class="seg" role="group" aria-label="Story" id="wsto"></span></div>
+    <div class="ctrl"><span class="seg" role="group" aria-label="Which starter" id="wimpl"></span></div>
+    <p style="margin:6px 0"><span class="wchip" id="wverdict"></span></p>
+    <svg id="ws" viewBox="0 0 680 450" role="img" aria-label="Sequence of messages between Vault, Spring Vault, the starter and the Hikari pool"></svg>
+    <p class="stepcap" id="wcap" aria-live="polite"></p>
+    <div class="ctrl"><button type="button" id="wback">Back</button><button type="button" id="wnext">Next step</button><button type="button" id="wre">Start again</button><span class="small mute" id="wn"></span></div>
+  </div>
+  <div class="call"><b>Core idea</b>Our starter talks to Vault about the database user itself, on its own clock. The listener-based starter waits for Spring Vault to tell it something, and if no signal comes it does nothing.</div>
+</section>
+
 <section id="together">
-  <h2>3. How the two meet</h2>
+  <h2>4. How the two meet</h2>
   <p>The token is what keeps the database user alive: every renewal and every new user goes through it, and its leases die with it.</p>
   <ul class="chain"><li>Token renewed</li><li class="k">Lease renewals and new users work</li><li>New user before <code>max_ttl</code></li><li class="k">New connections work</li></ul>
   <table class="map">
@@ -602,6 +624,100 @@ document.querySelectorAll('#stfig .seg button').forEach(b=>b.addEventListener('c
 }));
 buildArch();renderStep(false);
 let sAuto=false;whenVisible($('stfig'),v=>{if(v&&!sAuto&&!still){sAuto=true;playing=true;playB.textContent='Pause';timer=setTimeout(loopS,900);}if(!v&&playing)stopS();});
+}
+
+/* ---------- Who tells whom ---------- */
+{
+const X={v:85,s:255,t:425,h:595};
+const G='var(--mute)',T='var(--acc)',R='var(--warn)';
+const HEAD={ours:['does the token','owns the DB user'],theirs:['does the work','listens, then acts']};
+const D={
+normal:{name:'1. A normal day',
+ ours:{v:['Works','ok'],steps:[
+  ['a','t','v','"I need a database user"',G,'Before the web server starts, the starter itself asks Vault for database credentials.'],
+  ['a','v','t','"Here is user A, valid 1 hour"',G,'Vault creates a brand-new PostgreSQL user, A, and says how long it lives.'],
+  ['a','t','h','"Log in as user A"',G,'Every new Hikari connection logs in as A.'],
+  ['a','t','v','"Please extend A"',G,'Two thirds into the hour, the starter asks Vault for more time for A.'],
+  ['a','v','t','"OK, one more hour"',G,'This repeats, but A has a hard end, max_ttl (for example 24 hours).'],
+  ['a','s','v','"Please extend my token"',G,'Separately, Spring Vault keeps the app\'s own Vault login (its token) alive.']]},
+ theirs:{v:['Works','ok'],steps:[
+  ['a','s','v','"I need a database user"',G,'At startup, Spring Vault asks Vault for database credentials (through the config import).'],
+  ['a','v','s','"Here is user A, valid 1 hour"',G,'Vault creates a brand-new PostgreSQL user, A, and says how long it lives.'],
+  ['a','s','h','"Log in as user A"',G,'Hikari opens its connections as A.'],
+  ['a','s','v','"Please extend A"',G,'Spring Vault asks for more time for A. The starter does nothing yet; it only listens.'],
+  ['a','v','s','"OK, one more hour"',G,'This repeats, but A has a hard end, max_ttl (for example 24 hours).']]}},
+expire:{name:'2. User A runs out',
+ ours:{v:['Works','ok'],steps:[
+  ['a','t','v','"Please extend A"',G,'About 24 hours later the starter asks for more time, as usual.'],
+  ['a','v','t','"Only 13 minutes left"',G,'A is close to its hard end, so Vault gives less time than before.'],
+  ['n','t','10 min left: switch now',T,'The starter switches users while A still has about 10 minutes left (rotate-before).'],
+  ['a','t','v','"I need a database user"',G,'It asks Vault for a new user ...'],
+  ['a','v','t','"Here is user B"',G,'... and Vault creates user B.'],
+  ['a','t','h','"Switch to user B"',T,'New connections log in as B. Idle A connections close now, busy ones when their work is done.'],
+  ['n','v','A deleted, unused',G,'When A\'s time is up, Vault deletes it. No connection was still using it.']]},
+ theirs:{v:['Works, but cuts it close','warn'],steps:[
+  ['a','s','v','"Please extend A"',G,'About 24 hours later Spring Vault asks for more time, as usual.'],
+  ['a','v','s','"Only 30 seconds left"',R,'A has reached its hard end. Spring Vault gives up on A.'],
+  ['a','s','t','signal: "A has expired"',T,'Spring Vault announces it. This is the first moment the starter does anything.'],
+  ['a','t','s','"Get me a new user"',T,'The starter asks Spring Vault to fetch new credentials.'],
+  ['a','v','s','"Here is user B"',G,'Vault creates user B.'],
+  ['a','t','h','"Switch to user B"',T,'New connections log in as B. But A is deleted about 30 seconds later, so a long query on A can be cut off.']]}},
+login:{name:'3. New Vault login',
+ ours:{v:['Works','ok'],steps:[
+  ['n','s','Token lost',G,'The app\'s Vault token is gone (revoked, or it reached its end).'],
+  ['a','s','v','"Log me in again"',G,'Spring Vault logs in again and gets a new token.'],
+  ['a','s','t','signal: "new login"',T,'Database users belong to the old token and die with it, so the starter must replace A.'],
+  ['a','t','v','"I need a database user"',G,'The starter asks for one new user, under the new token.'],
+  ['a','v','t','"Here is user B"',G,'Exactly one new user is created.'],
+  ['a','t','h','"Switch to user B"',T,'Hikari moves to B.']]},
+ theirs:{v:['Works, but makes extra users','warn'],steps:[
+  ['n','s','Token can\'t be extended',G,'The app\'s Vault token reaches its end.'],
+  ['a','s','v','"Log me in again"',G,'Spring Vault logs in again and gets a new token.'],
+  ['a','s','v','"I need a database user"',R,'On its own, Spring Vault also re-fetches every secret, which creates a user nobody will use.'],
+  ['a','s','t','signal: "new token"',T,'The starter hears about the new token.'],
+  ['a','t','s','"Get me a new user"',T,'It asks for another fresh user, so Vault creates one more.'],
+  ['a','t','h','"Switch to the new user"',T,'Hikari moves to the newest user. The extra users stay in the database until their own time runs out.']]}},
+blip:{name:'4. Vault is briefly down',
+ ours:{v:['Works','ok'],steps:[
+  ['a','s','v','"Please extend my token"',R,'Vault is unreachable for a minute, exactly when the token is renewed.'],
+  ['n','s','Keeps the token',T,'Our starter set Spring Vault to keep the token on network errors. It tries again at the next renewal.'],
+  ['a','t','v','"Please extend A"',R,'The starter\'s renewal of A fails too.'],
+  ['n','t','Keeps A, retries in 30 s',T,'A is still valid, so connections carry on. The starter retries every 30 seconds.'],
+  ['a','t','v','"Please extend A"',G,'Vault is back.'],
+  ['a','v','t','"OK, one more hour"',G,'Nothing visible happened: same token, same user.']]},
+ theirs:{v:['Breaks later','bad'],steps:[
+  ['a','s','v','"Please extend my token"',R,'Vault is unreachable for a minute, exactly when Spring Vault renews its token. It tries once.'],
+  ['n','s','Throws the token away',R,'With Spring\'s default setting, one failed try means the token is dropped.'],
+  ['n','s','Re-fetch everything: fails',R,'Spring Vault tries once to re-fetch all secrets. Vault is still down, so it fails, and it stops extending A too.'],
+  ['n','t','Only logs an error',R,'Neither of the starter\'s two signals arrives, so it does nothing.'],
+  ['a','v','h','User A deleted',R,'Vault is back, but nobody extends A. When A\'s hour is up, Vault deletes it.'],
+  ['n','h','New logins fail',R,'Every new connection fails until someone restarts the app.']]}}
+};
+const svgW=$('ws'),ns='http://www.w3.org/2000/svg';let sto='normal',impl='ours',k=0;
+const el=(t,a)=>{const e=document.createElementNS(ns,t);for(const n in a)e.setAttribute(n,a[n]);return e;};
+const tx=(x,y,c,str,extra)=>{const e=el('text',Object.assign({x,y,'text-anchor':'middle',class:c},extra||{}));e.textContent=str;return e;};
+function frame(){svgW.innerHTML='<defs><marker id="wa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>';
+ const heads=[['v','Vault','makes DB users','var(--plane2)'],['s','Spring Vault',HEAD[impl][0],'var(--plane2)'],['t','The starter',HEAD[impl][1],'var(--hi)'],['h','Hikari pool','DB connections','var(--plane2)']];
+ heads.forEach(([k2,a,b,f])=>{svgW.appendChild(el('rect',{x:X[k2]-68,y:8,width:136,height:54,rx:8,fill:f}));svgW.appendChild(tx(X[k2],30,'hd',a));svgW.appendChild(tx(X[k2],50,'sub',b));
+  svgW.appendChild(el('line',{x1:X[k2],y1:62,x2:X[k2],y2:440,stroke:'var(--line)','stroke-dasharray':'4 4'}));});
+ const g=el('g',{id:'wrows'});svgW.appendChild(g);return g;}
+function row(st,i,isNew){const y=98+i*52,g=el('g',{});
+ if(st[0]==='a'){const[,f,t,lab,col]=st,x1=X[f],x2=X[t],dir=x2>x1?1:-1;
+  const ln=el('line',{x1:x1+dir*6,y1:y,x2:x2-dir*10,y2:y,stroke:col,'stroke-width':isNew?2.2:1.5,'marker-end':'url(#wa)'});if(isNew)ln.setAttribute('class','draw');g.appendChild(ln);
+  const t2=tx((x1+x2)/2,y-9,'lb'+(isNew?' fade':''),lab);if(col===R)t2.style.fill='var(--warn)';g.appendChild(t2);}
+ else{const[,on,lab,col]=st;g.appendChild(el('rect',{x:X[on]-85,y:y-16,width:170,height:30,rx:5,fill:'var(--bg)',stroke:col,'stroke-width':isNew?1.8:1}));
+  const t2=tx(X[on],y+4,'lb',lab);if(col===R)t2.style.fill='var(--warn)';g.appendChild(t2);if(isNew)g.setAttribute('class','fade');}
+ if(!isNew)g.classList.add('old');return g;}
+function go(i){const story=D[sto][impl],st=story.steps;k=Math.max(0,Math.min(st.length-1,i));const g=frame();
+ for(let j=0;j<=k;j++)g.appendChild(row(st[j],j,j===k));
+ $('wcap').textContent=st[k][st[k][0]==='a'?5:4];$('wn').textContent='Step '+(k+1)+' of '+st.length;
+ const v=$('wverdict');v.textContent='Outcome: '+story.v[0];v.className='wchip '+story.v[1];}
+function pills(host,items,get,set){items.forEach(([id,label])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.id=id;b.setAttribute('aria-pressed',id===get());
+ b.addEventListener('click',()=>{set(id);host.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.id===id));go(0);});host.appendChild(b);});}
+pills($('wsto'),Object.entries(D).map(([id,d])=>[id,d.name]),()=>sto,v=>sto=v);
+pills($('wimpl'),[['ours','Our starter'],['theirs','vault-credential-starter']],()=>impl,v=>impl=v);
+$('wnext').addEventListener('click',()=>go(k+1));$('wback').addEventListener('click',()=>go(k-1));$('wre').addEventListener('click',()=>go(0));
+go(0);
 }
 }
 </script>
