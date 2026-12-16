@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hand the cook the whole menu</title>
+<meta name="claude:search" content="A one-page explainer of an article about building apps with an AI coding agent, retold as a restaurant kitchen. Readers see the core shift, an illustrated old-vs-new kitchen story, three key points with a step-through diagram, a glossary, and self-check questions with hidden model answers. Similar to a study guide or annotated reading card.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14120f);--ink:light-dark(#1d1a16,#f1ece4);--mute:light-dark(#6b645b,#a99f92);--line:light-dark(#e6e0d6,#2f2a24);--card:light-dark(#f7f4ef,#1d1a16);--acc:light-dark(#b8501b,#f08a4b);--accsoft:light-dark(#fbe9dd,#3a2416);--band:light-dark(#22201c,#0c0b09)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.1;margin:0 0 .5em}
+h2{font-size:clamp(26px,5vw,36px);font-weight:800}h3{font-size:19px;font-weight:600}
+a{color:var(--acc)}section{padding:48px 0;border-top:1px solid var(--line)}
+.w{max-width:960px;margin:0 auto;padding:0 18px}
+.scroll{overflow-x:auto}html{scroll-padding-top:16px}
+.core{margin-top:28px;background:var(--accsoft);border-inline-start:4px solid var(--acc);padding:14px 18px;border-radius:6px;font-weight:600}
+.core small{display:block;font-weight:400;color:var(--mute);font-size:14px;margin-bottom:2px}
+.tag{font-size:13px;color:var(--mute)}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--acc)}button:disabled{opacity:.4;cursor:default}
+button:focus-visible,a:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--band);color:#f4efe7;padding:36px 0 40px}
+header .tag{color:#bdb3a5}header a{color:#f6a36e}
+.tldr{font:800 clamp(28px,6vw,48px)/1.08 Archivo,sans-serif;margin:18px 0 14px;color:#fff}
+.tldr em{font-style:normal;color:#f6a36e}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:18px;padding:12px 18px;max-width:960px;margin:0 auto;white-space:nowrap}
+nav a{flex:none;font-size:15px;text-decoration:none;color:var(--ink)}nav a:hover{color:var(--acc)}
+@media(max-width:900px){nav{position:static}}
+</style>
+<header>
+<div class="w">
+<p class="tag" style="margin:0">Explainer · <a href="https://x.com/addyosmani/status/2132737146096353512">“How I use Claude Code to build apps”</a> by Addy Osmani · X article, 15 Dec 2026 · 12-min read</p>
+<p class="tag" style="margin:6px 0 0">A practitioner's 10 tips for people building software with Claude Code, using a Christmas snowboarding game as the worked example. Retold here in a restaurant kitchen.</p>
+<p class="tldr">Hand the cook <em>the whole menu and a tasting spoon</em>; when you must step in, fix what they lacked.</p>
+<p class="tag" style="margin:0">Cook = Claude · Head chef = you</p>
+</div>
+</header>
+<nav aria-label="Sections"><div class="scroll">
+<a href="#shift">The big shift</a><a href="#picture">Picture it</a><a href="#remember">Three things</a><a href="#loop">Old vs new loop</a><a href="#words">Words</a><a href="#watch">Watch out</a><a href="#check">Check yourself</a><a href="#mine">My explanation</a><a href="#gaps">Open gaps</a>
+</div></nav>
+
+<style>
+.shift{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+.shift div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.shift b{display:block;font:600 14px Inter,sans-serif;color:var(--mute);margin-bottom:6px}
+.shift .new{border-color:var(--acc)}.shift .new b{color:var(--acc)}
+</style>
+<section id="shift"><div class="w">
+<h2>The big shift</h2>
+<div class="shift">
+<div><b>Old</b>You hand out one small dish at a time and taste every spoonful yourself before the next.</div>
+<div class="new"><b>New</b>You describe the whole evening you want and give the cook a test kitchen to taste and check their own food.</div>
+<div><b>Why</b>If the cook can catch their own mistakes, you're needed less often, so you can run far more stations at once.</div>
+<div><b>Sign you're still in the old way</b>You're the only one in the kitchen holding a spoon.</div>
+</div>
+<p class="core"><small>Core idea · the shift</small>The menu-sized ask only works because of the spoon: without self-tasting, you're back at the pass for every bowl.</p>
+</div></section>
+
+<style>
+.scenes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-bottom:22px}
+.scene{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.scene p{margin:6px 4px 2px;font-size:15px}.scene svg{width:100%;height:auto;display:block}
+.story p{max-width:68ch}.moment{background:var(--card);border-radius:10px;padding:14px 18px;margin:16px 0;max-width:68ch}
+table{border-collapse:collapse;width:100%;font-size:16px;margin-top:10px}
+th,td{text-align:start;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}td:first-child{font-weight:600}
+</style>
+<section id="picture"><div class="w">
+<h2>Picture it</h2>
+<div class="scenes">
+<figure class="scene" style="margin:0">
+<svg viewBox="0 0 320 200" role="img" aria-label="Old kitchen: a chef at the pass tasting one bowl while a long row of bowls waits">
+<rect x="0" y="150" width="320" height="50" fill="currentColor" opacity=".08"/>
+<rect x="20" y="130" width="280" height="12" rx="3" fill="#9aa1a8"/>
+<g fill="none" stroke="#7d7468" stroke-width="2">
+<path d="M150 128 q10 12 20 0"/><path d="M180 128 q10 12 20 0"/><path d="M210 128 q10 12 20 0"/><path d="M240 128 q10 12 20 0"/><path d="M270 128 q10 12 20 0"/></g>
+<circle cx="70" cy="58" r="14" fill="#e8c4a4"/><path d="M56 46 q14 -26 28 0 z" fill="#fff" stroke="#9aa1a8"/>
+<rect x="56" y="72" width="28" height="52" rx="6" fill="#fff" stroke="#9aa1a8"/>
+<path d="M84 86 l22 18" stroke="#9aa1a8" stroke-width="4" stroke-linecap="round"/><ellipse cx="110" cy="106" rx="7" ry="3" fill="#9aa1a8"/>
+<path d="M112 120 q10 12 20 0" fill="none" stroke="#7d7468" stroke-width="2"/>
+<rect x="120" y="22" width="150" height="40" rx="8" fill="var(--bg)" stroke="#9aa1a8"/>
+<text x="195" y="47" text-anchor="middle" font-size="13" fill="currentColor">“Taste. Next dish…”</text>
+<circle cx="290" cy="30" r="13" fill="none" stroke="#9aa1a8" stroke-width="2"/><path d="M290 30 v-8 M290 30 h6" stroke="#9aa1a8" stroke-width="2"/>
+<text x="160" y="178" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">trip 37 of 50 to the pass</text>
+</svg>
+<p><b>Old:</b> one bowl, one taste, one note. The chef is the bottleneck.</p>
+</figure>
+<figure class="scene" style="margin:0">
+<svg viewBox="0 0 320 200" role="img" aria-label="New kitchen: the cook tastes with a spoon at a test station with a fast-forward timer and robot diners, while the chef reads the night's notes on a phone">
+<rect x="0" y="150" width="320" height="50" fill="currentColor" opacity=".08"/>
+<rect x="20" y="130" width="190" height="12" rx="3" fill="var(--acc)" opacity=".8"/>
+<circle cx="60" cy="62" r="14" fill="#d9a67e"/><path d="M46 50 q14 -26 28 0 z" fill="#fff" stroke="var(--acc)"/>
+<rect x="46" y="76" width="28" height="50" rx="6" fill="#fff" stroke="var(--acc)"/>
+<path d="M60 84 l-6 -16" stroke="var(--acc)" stroke-width="4" stroke-linecap="round"/><ellipse cx="53" cy="66" rx="5" ry="3" fill="var(--acc)"/>
+<rect x="96" y="30" width="62" height="34" rx="6" fill="var(--bg)" stroke="var(--acc)"/>
+<path d="M112 40 l10 7 -10 7z M124 40 l10 7 -10 7z" fill="var(--acc)"/><text x="148" y="51" font-size="10" fill="currentColor">x360</text>
+<g fill="none" stroke="currentColor" stroke-width="1.6" opacity=".7">
+<rect x="108" y="92" width="22" height="26" rx="4"/><circle cx="115" cy="101" r="2" fill="currentColor"/><circle cx="123" cy="101" r="2" fill="currentColor"/>
+<rect x="150" y="92" width="22" height="26" rx="4"/><circle cx="157" cy="101" r="2" fill="currentColor"/><circle cx="165" cy="101" r="2" fill="currentColor"/></g>
+<text x="140" y="84" text-anchor="middle" font-size="10" fill="currentColor" opacity=".8">robot diners</text>
+<rect x="238" y="70" width="44" height="74" rx="8" fill="var(--bg)" stroke="var(--acc)" stroke-width="2"/>
+<path d="M246 86 h28 M246 96 h22 M246 106 h26 M246 116 h16" stroke="currentColor" opacity=".5" stroke-width="2"/>
+<text x="260" y="162" text-anchor="middle" font-size="11" fill="currentColor">chef, off-site</text>
+<text x="115" y="178" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">36 practice services overnight</text>
+</svg>
+<p><b>New:</b> the cook tastes, tests and reports. The chef reads the notes.</p>
+</figure>
+</div>
+<div class="story">
+<p>Head chef Mara is launching a seven-course winter menu. The old way: “Make the broth.” She tastes. “Now the dumplings.” She tastes. Fifty trips to the pass, and opening night slips.</p>
+<p>This time she describes the evening instead: warm, snowy, dessert should feel like a party. She also sets up a test kitchen: a fixed box of practice ingredients so every run is the same, a timer the cook can fast-forward, and robot diners to eat through a whole service. Overnight the cook runs 36 practice services and flags that two dishes win guests over with nothing but extra salt.</p>
+<div class="moment"><b>The memorable moment.</b> After a perfect plate there's a three-minute plating flourish before it's logged. If a waiter pauses and hits “restart” in that window, the plate is binned: a flawless dish that scores zero. None of the 36 practice runs found it, because robot waiters are never impatient. A cook who walked through <em>every possible order</em> of events did.</div>
+<p>Next morning Mara asks one question: “What were you missing?” The answer goes on the kitchen board, so tomorrow's cook goes further alone.</p>
+</div>
+<div class="scroll"><table>
+<thead><tr><th>In the kitchen</th><th>In the article</th></tr></thead>
+<tbody>
+<tr><td>The cook</td><td>Claude (Claude Code)</td></tr>
+<tr><td>Describing the evening, not the recipe</td><td>A paragraph-long prompt that asks for the whole build and says how it should feel</td></tr>
+<tr><td>Test kitchen: fixed ingredients, fast-forward timer, robot diners</td><td>Seeded randomness, a steppable clock and an autopilot, so Claude can play the game itself (a “verify” skill)</td></tr>
+<tr><td>Inspector's checklist the cook can't edit</td><td><code>/goal</code>: a second model checks each turn; Claude must not touch the test</td></tr>
+<tr><td>Sous-chef running stations</td><td>A project coordinator that hands work to parallel threads</td></tr>
+<tr><td>A critic who never saw the recipe</td><td>A fresh review subagent told only to break the app</td></tr>
+<tr><td>Plating samples to pick from</td><td>Artifacts for taste decisions (e.g. three camera options with sliders)</td></tr>
+<tr><td>Binned plate during the flourish</td><td>Score lost if you pause and restart during the finish celebration, found with TLA+</td></tr>
+<tr><td>The kitchen board</td><td>CLAUDE.md / NOTES.md, checks and lint rules added after each miss</td></tr>
+<tr><td>Night prep shift</td><td>Cloud sessions and scheduled tasks that run while you're away</td></tr>
+</tbody></table></div>
+<p class="core"><small>Core idea · the story</small>Mara stopped being the spoon. She gave the whole menu, gave the cook a way to taste, and turned her one interruption into a note on the board.</p>
+</div></section>
+
+<style>
+.cards{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+.card .n{font:800 15px Archivo,sans-serif;color:var(--acc)}
+.card h3{margin-top:4px}.card p{margin:.4em 0;max-width:70ch}
+.who{font-size:13px;color:var(--mute)}
+.stepper svg{width:100%;height:auto;max-width:620px;display:block;margin:12px auto 6px}
+.stepper .st{transition:opacity .25s}.cap{min-height:3.2em;text-align:center;font-size:16px;margin:4px 0 10px}
+.ctrl{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+.ctrl span{font-size:14px;color:var(--mute)}
+</style>
+<section id="remember"><div class="w">
+<h2>Three things to remember</h2>
+<div class="cards">
+<article class="card">
+<div class="n">1</div>
+<h3>Ask for the whole meal, described as an experience.</h3>
+<p>Osmani says most people ask for a fraction of what Claude can do, a habit left over from weaker models. Mara didn't list techniques; she said “warm, snowy, dessert like a party.” A feeling is a bundle of many small decisions, and naming your priorities lets the cook make them. His example: when you hit the biggest jumps the game slows to half speed, the camera pulls back and the music muffles, none of it asked for by name.</p>
+<p class="who">Author's claim. Tip: if you can't write that paragraph, have Claude interview you; the questions you can't answer are the ones to settle first.</p>
+</article>
+<article class="card stepper">
+<div class="n">2</div>
+<h3>Build the kitchen so the cook can taste. This is the big one.</h3>
+<p>Osmani calls this the one tip to take if you take nothing else. A cook who can't taste needs you for every bowl. So first build the test kitchen: fixed ingredients (seeded data), a timer you can jump forward (a steppable clock), robot diners (an autopilot). Then set a goal with an inspector who reads only the printed evidence, and a checklist the cook can't change. If the thing being judged can edit the judge, the judge is broken.</p>
+<svg viewBox="0 0 620 230" role="img" aria-label="Self-tasting loop: cook works, tastes in the test kitchen, prints evidence, inspector checks, back or done">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor" opacity=".55"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="2" marker-end="url(#ar)">
+<path d="M150 60 H200"/><path d="M350 60 H400"/><path d="M475 92 V138"/><path d="M400 170 H350"/><path d="M200 170 C120 170 80 140 80 95"/>
+</g>
+<g font-family="Inter,sans-serif" font-size="13" text-anchor="middle" fill="currentColor">
+<g class="st" data-i="0"><rect x="10" y="30" width="140" height="60" rx="10" fill="var(--bg)" stroke="var(--acc)" stroke-width="2"/><text x="80" y="56" font-weight="600">Cook cooks</text><text x="80" y="74" font-size="11" opacity=".7">Claude builds</text></g>
+<g class="st" data-i="1"><rect x="200" y="30" width="150" height="60" rx="10" fill="var(--bg)" stroke="var(--acc)" stroke-width="2"/><text x="275" y="56" font-weight="600">Tastes in test kitchen</text><text x="275" y="74" font-size="11" opacity=".7">plays the app · verify skill</text></g>
+<g class="st" data-i="2"><rect x="400" y="30" width="150" height="60" rx="10" fill="var(--bg)" stroke="var(--acc)" stroke-width="2"/><text x="475" y="56" font-weight="600">Writes the results up</text><text x="475" y="74" font-size="11" opacity=".7">prints the evidence</text></g>
+<g class="st" data-i="3"><rect x="400" y="140" width="150" height="60" rx="10" fill="var(--bg)" stroke="var(--acc)" stroke-width="2"/><text x="475" y="166" font-weight="600">Inspector checks</text><text x="475" y="184" font-size="11" opacity=".7">/goal · second model</text></g>
+<g class="st" data-i="4"><rect x="200" y="140" width="150" height="60" rx="10" fill="var(--bg)" stroke="var(--acc)" stroke-width="2"/><text x="275" y="166" font-weight="600">Not met? Back to cook</text><text x="275" y="184" font-size="11" opacity=".7">checklist is locked</text></g>
+</g>
+</svg>
+<p class="cap" id="cap" aria-live="polite"></p>
+<div class="ctrl"><button class="ghost" id="back">Back</button><span id="cnt"></span><button id="next">Next</button></div>
+<p class="who">Author's claim. The loop is my drawing of his tips 3 and the <code>/goal</code> example.</p>
+</article>
+<article class="card">
+<div class="n">3</div>
+<h3>Every time you step in, fix what the cook was missing.</h3>
+<p>Osmani's arithmetic: if a session needs you every five minutes you can run two or three; if it's a couple of times a day, you can run dozens. So each interruption is a clue. Mara's “What were you missing?” becomes a line on the board (a note in CLAUDE.md), a new check, or a lint rule after the same correction twice. When a bug slips through, ask which check should have caught it and add that check with the fix.</p>
+<p class="who">Author's claim. My reading: this is what makes points 1 and 2 compound over time instead of being one good night.</p>
+</article>
+</div>
+<p class="core"><small>Core idea · the three points</small>Whole menu (1) only works with a tasting spoon (2), and each time you still have to step in, you upgrade the spoon (3).</p>
+</div></section>
+
+<style>
+.loops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.loops ol{margin:0;padding:0;list-style:none;counter-reset:s}
+.loops li{counter-increment:s;padding:10px 12px 10px 44px;position:relative;border-radius:8px;margin-bottom:6px;background:var(--card);font-size:16px}
+.loops li::before{content:counter(s);position:absolute;left:12px;top:10px;font-weight:600;color:var(--mute)}
+.loops li.ch{background:var(--accsoft);border-inline-start:4px solid var(--acc)}
+.loops h3 span{font-size:14px;color:var(--mute);font-weight:400}
+</style>
+<section id="loop"><div class="w">
+<h2>Old vs new loop</h2>
+<p class="tag">Same dinner service, done both ways. Highlighted steps are what changed.</p>
+<div class="loops">
+<div><h3>Old way <span>· chef is the spoon</span></h3><ol>
+<li>Chef asks for one small dish</li><li>Cook makes it</li><li>Chef tastes it</li><li>Chef writes a correction</li><li>Repeat about 50 times</li><li>Open late; same mistakes next week</li></ol></div>
+<div><h3>New way <span>· cook holds the spoon</span></h3><ol>
+<li class="ch">Chef describes the whole evening</li><li>Cook makes it, sous-chef splits the stations</li><li class="ch">Cook tastes in the test kitchen, prints the results</li><li class="ch">Inspector checks against a locked checklist</li><li class="ch">Chef only decides matters of taste, from plated samples</li><li class="ch">“What were you missing?” goes on the board</li></ol></div>
+</div>
+<p class="core"><small>Core idea · the loop</small>The tasting moved from the chef to the cook; the chef's job moved to taste calls and the board.</p>
+</div></section>
+
+<style>
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:0}
+dl div{background:var(--card);border-radius:10px;padding:14px 16px}
+dt{font-weight:600}dd{margin:4px 0 0;font-size:16px}
+.warn{background:light-dark(#fff4d6,#33290f);border-radius:12px;padding:18px 20px}
+.warn h2{font-size:24px}.warn p{margin:.4em 0;max-width:70ch}
+details{background:var(--card);border-radius:10px;padding:14px 18px;margin-top:22px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+details li{margin:6px 0;font-size:16px}
+</style>
+<section id="words"><div class="w">
+<h2>Words you need</h2>
+<dl>
+<div><dt>Verification loop</dt><dd>The cook's tasting spoon: any way for Claude to check its own work, e.g. running and using the app.</dd></div>
+<div><dt>Seeded randomness · steppable clock</dt><dd>The fixed box of practice ingredients and the fast-forward timer: runs repeat exactly, and you can jump to any moment.</dd></div>
+<div><dt>Coordinator and threads</dt><dd>The sous-chef and the stations: one conversation that hands tasks to separate Claude sessions and reads their reports.</dd></div>
+<div><dt>TLA+ (model checking)</dt><dd>Walking through every possible order of kitchen events to find the one that bins a perfect plate.</dd></div>
+</dl>
+<p class="core"><small>Core idea · the words</small>Each term is a part of the tasting spoon, or a way to run more cooks while it does the checking.</p>
+</div></section>
+
+<section id="watch"><div class="w">
+<div class="warn">
+<h2>Watch out</h2>
+<p>All the evidence is one low-stakes side project, written up by someone who works on the product. There is no comparison with the small-dish way, no failure rate, and no sense of how long the test kitchen took to build.</p>
+<p>The cook's own tasting only catches what the test kitchen simulates. The robot diners missed the binned plate. Osmani himself still wants a human to read anything risky.</p>
+</div>
+<details><summary>Left out on purpose</summary><ul>
+<li><b>Exact commands</b> (/ship, /fork, /btw, worktree settings): useful later, but they don't change the idea.</li>
+<li><b>Compaction details</b> (summaries near 400k tokens): the takeaway is just “keep notes on disk.”</li>
+<li><b>Cloud safety setup</b> (protect main, CI checks, few secrets): important hygiene, not the shift.</li>
+<li><b>TLA+ vs Lean, property tests</b>: three tools for the same job of exhaustive tasting.</li>
+<li><b>Mods like Token Weather and Blast Radius</b>: fun extras that illustrate tip 3.</li>
+</ul></details>
+<p class="core"><small>Core idea · the limits</small>The spoon is only as good as the test kitchen. Keep a human taster for risky or taste calls.</p>
+</div></section>
+
+<style>
+.q{background:var(--card);border-radius:12px;padding:18px;margin-bottom:14px}
+.q p{margin:0 0 10px;font-weight:600}
+textarea{width:100%;min-height:96px;font:16px/1.5 Inter,sans-serif;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.ans{display:none;margin-top:10px;padding:12px 14px;border-inline-start:4px solid var(--acc);background:var(--accsoft);border-radius:6px;font-size:16px}
+.ans.on{display:block}.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:center}
+#msg{font-size:14px;color:var(--mute)}
+</style>
+<section id="check"><div class="w">
+<h2>Check yourself</h2>
+<p class="tag">Type an answer to unlock the model answer.</p>
+<div id="qs"></div>
+<div class="row"><button id="copy">Copy my answers as a prompt</button><span id="msg" aria-live="polite"></span></div>
+<p class="core"><small>Core idea · check</small>If you can say why the whole-menu ask depends on the spoon, you've got it.</p>
+</div></section>
+
+<style>.empty{border:2px dashed var(--line);border-radius:12px;padding:22px;color:var(--mute)}</style>
+<section id="mine"><div class="w">
+<h2>My explanation</h2>
+<div class="empty">Filled in by /teach-back after you explain the piece in your own words.</div>
+</div></section>
+<section id="gaps"><div class="w">
+<h2>Open gaps</h2>
+<div class="empty">Filled in by /teach-back with what your explanation missed or got wrong.</div>
+<p class="core"><small>Core idea</small>Hand the cook the whole menu and a tasting spoon; when you must step in, fix what they lacked.</p>
+</div></section>
+
+<script>
+{
+const caps=[
+"The cook gets the whole menu, described as the evening you want, and starts cooking.",
+"Instead of carrying bowls to you, the cook tastes in the test kitchen: fixed ingredients, fast-forward timer, robot diners.",
+"The cook writes the results where the inspector can see them, because the inspector reads only the evidence.",
+"A second checker compares that evidence with the goal, e.g. “no dish wins on salt alone.”",
+"Goal not met? Back to the cook, who is not allowed to edit the checklist. You're only called for taste."];
+const st=[...document.querySelectorAll('.st')],cap=document.getElementById('cap'),cnt=document.getElementById('cnt'),nx=document.getElementById('next'),bk=document.getElementById('back');
+let i=0;
+const show=()=>{st.forEach(g=>g.style.opacity=+g.dataset.i===i?1:.25);cap.textContent=caps[i];cnt.textContent=(i+1)+' / '+caps.length;bk.disabled=i===0;nx.disabled=i===caps.length-1};
+nx.onclick=()=>{if(i<caps.length-1){i++;show()}};bk.onclick=()=>{if(i>0){i--;show()}};show();
+
+const qs=[
+["The shift: what changes about the size of your first ask, and why does that only work together with the second change?","You ask for the whole meal (the whole build) instead of one dish at a time. That only pays off if the cook can taste its own food; otherwise you're back at the pass checking every bowl, and the big ask just makes a bigger pile to taste."],
+["The mechanism: why does Osmani insist the cook must not be able to edit the inspector's checklist (the test)?","If the thing being judged can change the judge, it can “pass” by weakening the check, for example by making a race nobody can win. A check the worker can edit isn't a check. You also have to say what must not change."],
+["The boundary: 36 practice services missed the binned-plate bug. What does that predict about self-checking, and what caught it?","Self-checks only find what the test kitchen simulates; robot waiters are never impatient, so timing bugs slip through. Exploring every order of events (TLA+, or property tests) caught it. So expect gaps in whatever your simulation leaves out, and keep humans on risky changes and taste calls."]];
+const box=document.getElementById('qs');
+box.innerHTML=qs.map((q,k)=>`<div class="q"><p>${k+1}. ${q[0]}</p><textarea id="a${k}" aria-label="Your answer to question ${k+1}"></textarea><div class="row"><button class="ghost" id="r${k}" disabled>Show model answer</button></div><div class="ans" id="m${k}">${q[1]}</div></div>`).join('');
+qs.forEach((q,k)=>{const t=document.getElementById('a'+k),b=document.getElementById('r'+k),m=document.getElementById('m'+k);
+t.addEventListener('input',()=>{b.disabled=!t.value.trim()});
+b.onclick=()=>{if(t.value.trim())m.classList.add('on')}});
+const msg=document.getElementById('msg');
+document.getElementById('copy').onclick=async()=>{
+const txt='/teach-back\nPiece: "How I use Claude Code to build apps" by Addy Osmani (https://x.com/addyosmani/status/2132737146096353512)\nWorld: restaurant kitchen\n\n'+qs.map((q,k)=>`Q${k+1}: ${q[0]}\nMy answer: ${document.getElementById('a'+k).value.trim()||'(blank)'}`).join('\n\n');
+try{await navigator.clipboard.writeText(txt);msg.textContent='Copied. Paste it into Claude.'}catch(e){msg.textContent='Copy was blocked here. Select your answers and copy them by hand.'}};
+}
+</script>
+</body>
+</html>
