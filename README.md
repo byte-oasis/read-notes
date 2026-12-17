@@ -10,7 +10,7 @@ One-page HTML explainers of things I've read, each built around the one shift th
 |---|---|---|
 | [Hand the cook the whole menu](explainers/hand-the-cook-the-whole-menu.html) | Addy Osmani's "How I use Claude Code to build apps", told in a restaurant kitchen: ask for the whole build, let Claude check its own work, fix what it was missing | 2026-12-16 |
 | [All code is slop, except mine](explainers/all-code-is-slop-except-mine.html) | Explainer, application and critique of the article | |
-| [Static role password rotation and the Vault token: how it all works](explainers/vault-deployment-flow.html) | How Vault rotates a static role's password, how vault-credential-starter follows it (timer, retry on refused login), how the startup Vault token is kept alive, and static vs dynamic | 2026-12-14 |
+| [Vault certificate login and static role: two clocks, one certificate](explainers/vault-deployment-flow.html) | How a Spring Boot app logs in to Vault with a client certificate, renews a 1 h token up to its 24 h cap, and follows a static role rotated hourly; step-by-step stories, a token simulator, every setting with the code that reads it, lease vs TTL, and a setup checklist | 2026-12-17 |
 
 ### Travel plans
 
