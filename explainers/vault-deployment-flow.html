@@ -277,7 +277,7 @@ vault:
 <tr><td>A token with <code>lease_duration: 3600</code></td><td>Working. Start the app and watch for "Renewing token" an hour later.</td></tr>
 <tr><td>"invalid certificate or no client certificate supplied"</td><td>Vault doesn't trust the CA you gave it, or the VM's name isn't allowed</td></tr>
 <tr><td>"client certificate must be supplied"</td><td>Something between the VM and Vault ends TLS, so Vault never sees the certificate</td></tr>
-<tr><td>"past the max TTL, cannot renew", once a day</td><td>Expected at the 24 h cap; a certificate login follows at once</td></tr>
+<tr><td>"past the max TTL, cannot renew", once a day</td><td>Expected at the 24 h cap; a certificate login follows on the next Vault call, within 5 min</td></tr>
 </tbody></table></div>
 
 <h3>Checklist</h3>
@@ -348,8 +348,9 @@ stepper($('st1'),[{n:'Spring Vault',s:'keeps the token',bg:'--teb',fg:'--te'},{n
 {t:'4. At 24 h',o:['Works','ok'],s:[
 {f:0,to:2,l:'"Please extend my token"',c:'The last renewal before the 24 h cap.'},
 {f:2,to:0,l:'500 "past the max TTL"',c:'The token can\'t go beyond 24 h. This is the error seen in the test environment, and it is expected once a day.',bad:1},
-{f:0,n:0,l:'Drops the token',c:'Spring Vault throws the token away and fires a "renewal failed" event.'},
-{f:0,to:2,l:'Certificate login again',c:'The starter reacts to the event and logs in at once with the same certificate. A certificate can be used any number of times; a single-use secret ID could not.'},
+{f:0,n:0,l:'Drops the token',c:'Spring Vault throws the token away and fires a "renewal failed" event. Database connections keep working: they never use the token.'},
+{f:1,to:0,l:'Next read needs a token',c:'Nothing logs in yet. The next Vault call does it: in static mode, the starter\'s next read, at most 5 min later (max-check-interval). If Vault had answered with a TTL of 7 s or less instead of a 500, the starter would log in at once.'},
+{f:0,to:2,l:'Certificate login again',c:'Spring Vault logs in on demand with the same certificate. A certificate can be used any number of times; a single-use secret ID could not.'},
 {f:2,to:0,l:'"New token: 1 h, cap 24 h"',c:'A fresh token with a fresh cap. The database pool never noticed: its password didn\'t change.'}]},
 {t:'5. Vault down briefly',o:['Works, but…','warn'],s:[
 {f:0,to:2,l:'Renewal fails: network error',c:'Vault is unreachable when the hourly renewal is due.',bad:1},
