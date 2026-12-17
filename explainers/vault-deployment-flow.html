@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vault certificate login and static role, for a Spring Boot app</title>
-<meta name="claude:search" content="An explainer note on how a Spring Boot app logs in to HashiCorp Vault with a client certificate, keeps a 1-hour token alive up to its 24-hour cap, and follows a static database role whose password Vault rotates every hour. It has step-by-step sequence stories, a token simulator game, a table of every setting with the source code that reads it, and a setup checklist. Flat, light and dark, in the style of the Claude app.">
+<meta name="claude:search" content="An explainer note on how a Spring Boot app logs in to HashiCorp Vault with a client certificate, keeps a 1-hour token alive up to its 24-hour cap, and follows a static database role whose password Vault rotates every hour. It has step-by-step sequence stories, a token simulator game, a table of every setting with the source code that reads it, tuning for a 180-day rotation policy, and a setup checklist. Flat, light and dark, in the style of the Claude app.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <style>
@@ -34,7 +34,7 @@ header{padding:40px 0 16px}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.fig{background:var(--soft);border-radius:8px;padding:12px 14px}.fig b{display:block;font:500 24px var(--serif)}.fig span{font-size:13px;color:var(--mut)}
 @media(max-width:600px){.lane{grid-template-columns:1fr;gap:4px}.hrs{margin-left:0}}
 </style>
-<nav aria-label="Sections"><div class="scroll"><a href="#day">One day</a><a href="#stories">How it works</a><a href="#certs">The certificates</a><a href="#try">Try it</a><a href="#settings">Settings and code</a><a href="#lease">Lease or TTL</a><a href="#setup">Set it up</a></div></nav>
+<nav aria-label="Sections"><div class="scroll"><a href="#day">One day</a><a href="#stories">How it works</a><a href="#certs">The certificates</a><a href="#try">Try it</a><a href="#settings">Settings and code</a><a href="#long">180-day rotation</a><a href="#lease">Lease or TTL</a><a href="#setup">Set it up</a></div></nav>
 <main>
 <header id="day">
 <h1>Two clocks, one certificate</h1>
@@ -133,7 +133,9 @@ header{padding:40px 0 16px}
 <tr><td><code>refresh-before-expiry</code></td><td>Spring Cloud Vault, <code>spring.cloud.vault.session.lifecycle</code></td><td>5 s (default)</td><td>Renew this long before the token expires</td></tr>
 <tr><td><code>expiry-threshold</code></td><td>Spring Cloud Vault, same place</td><td>7 s (default)</td><td>Drop a renewed token whose life is this short or shorter; keep it above <code>refresh-before-expiry</code></td></tr>
 <tr><td><code>read-after-rotation</code></td><td>The starter, <code>vault.credential.database.static-role</code></td><td>2 s (default)</td><td>Re-read the password this long after its <code>ttl</code> reaches 0</td></tr>
-<tr><td><code>max-check-interval</code></td><td>The starter, same place</td><td>5 min (default)</td><td>Never wait longer than this between reads, so a forced rotation is picked up within 5 minutes</td></tr>
+<tr><td><code>max-check-interval</code></td><td>The starter, same place</td><td>5 min (default); 30–60 min for a 180-day rotation</td><td>Never wait longer than this between reads: a safety net for forced rotations</td></tr>
+<tr><td><code>retry-on-auth-failure</code></td><td>The starter, same place</td><td>true (default)</td><td>A login refused with SQLState class 28 re-reads Vault and retries that login once: catches a forced rotation at once</td></tr>
+<tr><td><code>eager-relogin</code></td><td>The starter, <code>vault.credential.token</code></td><td>true (default)</td><td>Log in again right away when Spring Vault drops the token: a renewal answer at or below <code>expiry-threshold</code>, or a refused renewal such as the daily 500 at the cap</td></tr>
 </tbody></table></div>
 
 <h3>Where the 5 seconds come from</h3>
@@ -157,6 +159,21 @@ if (isExpired(renewed)) {            // renewed ttl &lt;= expiry-threshold (7 s)
     logger.info("Token TTL exceeded validity TTL threshold. Dropping token.");
     setToken(Optional.empty());
     multicastEvent(new LoginTokenExpiredEvent(renewed));
+}</pre></div>
+
+<h3>Logging in again right after the cap</h3>
+<p>At the 24 h cap Vault refuses the renewal with a 500. Spring Vault drops the token, schedules nothing more, and would log in only at the next Vault call. The starter's <code>VaultTokenLifecycleWatcher</code> closes that gap: when a renewal failure is one the lease strategy drops, it logs in at once. A network error still keeps the token.</p>
+<div class="code"><button data-copy>Copy</button><pre>// vault-credential-starter: VaultTokenLifecycleWatcher.onAuthenticationError()
+if (event instanceof LoginTokenRenewalFailedEvent) {
+    if (!leaseStrategy.shouldDrop(event.getException())) {
+        log.warn("Vault token renewal failed with a network error; keeping the token ...");
+        return;                                   // retried at the next scheduled renewal
+    }
+    // dropped: 500 "past the max TTL" at the cap, or a revoked token
+    log.warn("Vault token renewal refused; the token was dropped, re-authenticating now: {}", ...);
+    if (eagerRelogin) {
+        executor.execute(this::relogin);          // getSessionToken() → certificate login
+    }
 }</pre></div>
 
 <h3>Where the 2 seconds come from</h3>
@@ -183,6 +200,53 @@ vault:
       static-role:
         read-after-rotation: 2s       # wait this long after ttl reaches 0
         max-check-interval: 5m        # but never wait longer than this</pre></div>
+</section>
+
+<section id="long">
+<h2>A 180-day rotation</h2>
+<p>When the password policy is "change at least every 180 days", the token side stays exactly the same. What changes is the password side: rotation becomes rare, so the risk is a broken rotation path that nobody notices for six months. Tune for that.</p>
+<div class="figs" style="margin:14px 0">
+<div class="fig"><b>170 days</b><span>rotation_period (4080h): 10 days of margin under 180</span></div>
+<div class="fig"><b>30–60 min</b><span>max-check-interval, instead of 5 min</span></div>
+<div class="fig"><b>1 h / 24 h</b><span>token, unchanged</span></div>
+<div class="fig"><b>Hourly</b><span>rotation in DEV and UAT, so the path runs every day somewhere</span></div>
+</div>
+<h3>Vault static role</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Setting</th><th>Suggested</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td><code>rotation_period</code></td><td><code>4080h</code> (170 days)</td><td>A delayed rotation (outage, Vault restart) still lands inside 180 days</td></tr>
+<tr><td>or <code>rotation_schedule</code> + <code>rotation_window</code></td><td>A cron in a quiet hour, 1 h window</td><td>Rotates in a maintenance window, where your Vault version supports it. Keep every gap under 180 days: 1 Jan and 1 Jul are 181 days apart.</td></tr>
+<tr><td>Account owner</td><td>Vault only</td><td>Take the account out of PAM rotation; two systems changing one password break each other</td></tr>
+<tr><td>Creating the role</td><td>In a maintenance window, apps already on Vault</td><td>By default Vault changes the password the moment the static role is created. Where supported, <code>skip_import_rotation=true</code> keeps the current password until the first scheduled rotation.</td></tr>
+</tbody></table></div>
+<h3>The starter</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Setting</th><th>Suggested</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td><code>read-after-rotation</code></td><td>2 s (keep)</td><td>Only matters at the moment of rotation</td></tr>
+<tr><td><code>max-check-interval</code></td><td>30–60 min</td><td>Every 5 min for 170 days is about 49,000 pointless reads per instance. A forced rotation is still caught at once by the next refused login.</td></tr>
+<tr><td><code>retry-on-auth-failure</code></td><td>true (keep)</td><td>The main guard against a manual <code>rotate-role</code></td></tr>
+<tr><td><code>retry-interval</code></td><td>30 s (keep)</td><td>How often a failed read is retried</td></tr>
+<tr><td><code>eager-relogin</code></td><td>true (keep)</td><td>The daily certificate login happens right after the cap</td></tr>
+</tbody></table></div>
+<div class="code"><button data-copy>Copy</button><pre>vault:
+  credential:
+    database:
+      static-role:
+        read-after-rotation: 2s
+        max-check-interval: 30m
+        retry-interval: 30s
+        retry-on-auth-failure: true
+    token:
+      eager-relogin: true</pre></div>
+<h3>Make the rare path visible</h3>
+<ul>
+<li>Use <code>rotation_period=1h</code> in DEV and UAT: code that runs twice a year in production then runs every hour somewhere.</li>
+<li>After go-live, run <code>vault write database/rotate-role/&lt;role&gt;</code> once in a maintenance window and watch for <code>Read static role … (user …)</code> with no errors.</li>
+<li>Alert on read failures, not only on rotations: an expired certificate or a revoked policy logs an error every <code>retry-interval</code>, months before rotation day.</li>
+<li>Alert 30 days before the certificate's end date: with a one-year certificate, it is the likeliest reason a rotation fails.</li>
+</ul>
 </section>
 
 <section id="lease">
@@ -288,6 +352,7 @@ vault:
 <li>The private key readable only by the app's user; the keystore password outside <code>application.yml</code>.</li>
 <li>A reminder 30 days before the certificate's end date: new certificate, rebuild <code>client.p12</code>, restart.</li>
 <li>AppRole disabled only after every app has switched: disabling it revokes every token it issued.</li>
+<li>For a long rotation period: Vault is the only owner of the account, and the rotation has been exercised in a lower environment and once in production.</li>
 </ul>
 <p class="small">Host names, addresses and role names on this page are placeholders.</p>
 </section>
