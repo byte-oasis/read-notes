@@ -10,6 +10,7 @@ One-page HTML explainers of things I've read, each built around the one shift th
 |---|---|---|
 | [Hand the cook the whole menu](explainers/hand-the-cook-the-whole-menu.html) | Addy Osmani's "How I use Claude Code to build apps", told in a restaurant kitchen: ask for the whole build, let Claude check its own work, fix what it was missing | 2026-12-16 |
 | [All code is slop, except mine](explainers/all-code-is-slop-except-mine.html) | Explainer, application and critique of the article | |
+| [common-vault-starter: from Spring basics to live rotation](explainers/common-vault-starter.html) | Combined presentation guide covering Spring Boot auto-configuration &amp; `@Conditional` simulator, 7-stage Bean lifecycle stepper, HikariCP/SQLState `28*`/Java 21 recap, interactive 4-layer class &amp; wiring map, threading model, static vs dynamic strategy comparison, live 90-day static-role simulator, animated event tracer, `delayAfter()` timing curve, and 8 key design decisions | 2026-12-20 |
 | [Vault certificate login and static role: two clocks, one certificate](explainers/vault-deployment-flow.html) | How a Spring Boot app logs in to Vault with a client certificate, renews a 1 h token up to its 24 h cap (re-logging in right after it), and follows a static role; step-by-step stories, a token simulator, every setting with the code that reads it, tuning for a 180-day rotation, lease vs TTL, and a setup checklist | 2026-12-17 |
 
 ### Travel plans

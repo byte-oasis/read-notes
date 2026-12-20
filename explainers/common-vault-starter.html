@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>common-vault-starter: Prerequisites, Code Design &amp; Live Simulator</title>
+<meta name="claude:search" content="A unified interactive presentation guide to com.byteoasis:common-vault-starter (Spring Boot 4.2, Java 21): Spring Boot auto-configuration with a live @Conditional simulator, 7-stage Bean lifecycle stepper and quiz, HikariCP/DelegatingDataSource/SQLState 28P01 internals, interactive 4-layer class and wiring map, threading and lock model, static vs dynamic strategy comparison, live 90-day static-role simulator, animated event-flow tracer, delayAfter() timing curve, and 8 key design decisions.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#faf9f5,#262624);
+  --card:light-dark(#ffffff,#30302e);
+  --soft:light-dark(#f0eee6,#1f1e1d);
+  --ink:light-dark(#141413,#f5f4ee);
+  --mut:light-dark(#5e5d59,#b7b5a9);
+  --line:light-dark(rgba(20,20,19,.12),rgba(245,244,238,.14));
+  --line2:light-dark(rgba(20,20,19,.28),rgba(245,244,238,.32));
+  --acc:light-dark(#185fa5,#85b7eb);
+  --accb:light-dark(#e7f0fb,#172a40);
+  --ok:light-dark(#3b6d11,#97c459);
+  --okb:light-dark(#eaf3de,#1a3309);
+  --warn:light-dark(#854f0b,#ef9f27);
+  --warnb:light-dark(#faeeda,#3f2606);
+  --bad:light-dark(#a32d2d,#f09595);
+  --badb:light-dark(#fcebeb,#4c1717);
+  --pu:light-dark(#534ab7,#afa9ec);
+  --pub:light-dark(#eeedfe,#26215c);
+  --te:light-dark(#0f6e56,#5dcaa5);
+  --teb:light-dark(#e1f5ee,#08352c);
+  --serif:"Source Serif 4",Georgia,serif;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.6 var(--sans);overflow-x:clip}
+a{color:var(--acc)}
+h1,h2,h3{font-family:var(--serif);font-weight:500;line-height:1.18;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,44px);margin:8px 0 12px}
+h2{font-size:clamp(23px,3.2vw,30px);margin-bottom:8px}
+h3{font-size:18px;margin:18px 0 6px}
+h4{font-size:14.5px;font-weight:600;margin:0 0 6px}
+p{margin:0 0 10px;max-width:74ch}
+code,.mono{font-family:var(--mono);font-size:13px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--soft);border:0.5px solid var(--line);border-radius:8px;padding:11px 13px;margin:0;font:12.5px/1.5 var(--mono);overflow-x:auto;white-space:pre-wrap}
+.lead{color:var(--mut);font-size:17px;max-width:66ch}
+.small{font-size:13px;color:var(--mut)}
+.tiny{font-size:12px;color:var(--mut)}
+.num{font-variant-numeric:tabular-nums}
+.part-tag{display:inline-block;font:600 12px/1 var(--sans);letter-spacing:.05em;text-transform:uppercase;color:var(--acc);background:var(--accb);padding:5px 10px;border-radius:999px;margin-bottom:10px}
+nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:0.5px solid var(--line)}
+nav .scroll{display:flex;gap:4px;max-width:1160px;margin:0 auto;padding:8px 16px;overflow-x:auto;white-space:nowrap}
+nav a{flex:none;color:var(--mut);text-decoration:none;font-size:13px;font-weight:500;padding:6px 10px;border-radius:8px}
+nav a:hover{background:var(--soft);color:var(--ink)}
+main{max-width:1160px;margin:0 auto;padding:0 18px 88px}
+header{padding:42px 0 24px}
+section{padding:48px 0 12px;border-top:0.5px solid var(--line)}
+.card{background:var(--card);border:0.5px solid var(--line);border-radius:12px;padding:16px}
+.panel{background:var(--soft);border:0.5px solid var(--line);border-radius:10px;padding:13px 14px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.g5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.split-map{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:14px;align-items:start}
+.split-lc{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px}
+.split-j{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.between{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.mt1{margin-top:8px}.mt2{margin-top:14px}.mt3{margin-top:20px}.mb1{margin-bottom:8px}.mb2{margin-bottom:14px}
+.chip{display:inline-flex;align-items:center;font-size:12px;font-weight:500;padding:2px 9px;border-radius:999px;line-height:1.5;white-space:nowrap}
+.c-ok{background:var(--okb);color:var(--ok)}
+.c-warn{background:var(--warnb);color:var(--warn)}
+.c-bad{background:var(--badb);color:var(--bad)}
+.c-acc{background:var(--accb);color:var(--acc)}
+.c-pu{background:var(--pub);color:var(--pu)}
+.c-te{background:var(--teb);color:var(--te)}
+.c-mut{background:var(--soft);color:var(--mut);border:0.5px solid var(--line)}
+button{font:500 13px var(--sans);color:var(--ink);background:var(--card);border:0.5px solid var(--line2);border-radius:8px;padding:7px 12px;min-height:36px;cursor:pointer;transition:background .15s,border-color .15s}
+button:hover{background:var(--soft)}
+button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:var(--card);border-color:var(--acc)}
+button.pri:hover{opacity:.9;background:var(--acc)}
+button.pill{border-radius:999px;padding:6px 12px;min-height:34px}
+button.pill[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.warn-b{border-color:var(--warn);color:var(--warn)}
+button.bad-b{border-color:var(--bad);color:var(--bad)}
+button.acc-b{border-color:var(--acc);color:var(--acc)}
+input[type=range]{width:100%;accent-color:var(--acc);cursor:pointer}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--acc);cursor:pointer}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:0.5px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--mut);font-size:12.5px}
+.kv{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:2px 0}
+.bar{height:8px;border-radius:999px;background:var(--soft);border:0.5px solid var(--line);overflow:hidden}
+.bar > div{height:100%;transition:width .25s ease}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:18px 0 8px}
+.fig{background:var(--card);border:0.5px solid var(--line);border-radius:10px;padding:12px 14px}
+.fig b{display:block;font:500 22px var(--serif);line-height:1.15}
+.fig span{font-size:12.5px;color:var(--mut)}
+.arc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 0}
+.arc a{display:block;text-decoration:none;color:var(--ink);background:var(--card);border:0.5px solid var(--line);border-radius:10px;padding:12px 14px;transition:border-color .15s}
+.arc a:hover{border-color:var(--acc)}
+.arc b{display:block;font-size:13.5px;margin:4px 0 2px}
+.arc span{font-size:12.5px;color:var(--mut)}
+/* Interactive SVG styles */
+svg.fig-svg{width:100%;height:auto;display:block}
+.cls-node{cursor:pointer;transition:opacity .2s}
+.cls-node rect{fill:var(--card);stroke:var(--line2);stroke-width:1.4;transition:fill .2s,stroke .2s,stroke-width .2s}
+.cls-node.iface rect{stroke-dasharray:5 3}
+.cls-node.ext rect{stroke-dasharray:3 3;fill:var(--soft);stroke:var(--mut)}
+.cls-node.selected rect{fill:var(--accb);stroke:var(--acc);stroke-width:2.4}
+.cls-node.incoming rect{fill:var(--warnb);stroke:var(--warn);stroke-width:2}
+.cls-node.outgoing rect{fill:var(--okb);stroke:var(--ok);stroke-width:2}
+.cls-node.dim{opacity:.22}
+.dep-edge{fill:none;stroke:var(--mut);stroke-width:1.35;opacity:.38;transition:stroke .2s,opacity .2s}
+.dep-edge.dim{opacity:.09}
+.dep-edge.incoming{stroke:var(--warn);stroke-width:2.2;opacity:1;stroke-dasharray:6 4;animation:dash .9s linear infinite}
+.dep-edge.outgoing{stroke:var(--ok);stroke-width:2.2;opacity:1;stroke-dasharray:6 4;animation:dash .9s linear infinite}
+.dep-edge.filter-on{stroke:var(--acc);stroke-width:2;opacity:.92}
+.edge-p{fill:none;stroke:var(--mut);stroke-width:1.7;opacity:.36;transition:stroke .2s,opacity .2s}
+.edge-p.active{stroke:var(--acc);stroke-width:2.5;opacity:1;stroke-dasharray:7 5;animation:dash .85s linear infinite}
+.edge-p.ok{stroke:var(--ok);stroke-width:2.5;opacity:1;stroke-dasharray:7 5;animation:dash .85s linear infinite}
+.edge-p.alert{stroke:var(--bad);stroke-width:2.5;opacity:1;stroke-dasharray:7 5;animation:dash .85s linear infinite}
+.edge-p.warn{stroke:var(--warn);stroke-width:2.5;opacity:1;stroke-dasharray:7 5;animation:dash .85s linear infinite}
+.node-g rect{fill:var(--card);stroke:var(--line2);stroke-width:1.5;transition:fill .2s,stroke .2s}
+.node-g rect.ext{stroke-dasharray:6 4;stroke:var(--mut)}
+.node-g.active rect{fill:var(--accb);stroke:var(--acc);stroke-width:2.3}
+.node-g.ok rect{fill:var(--okb);stroke:var(--ok);stroke-width:2.3}
+.node-g.warn rect{fill:var(--warnb);stroke:var(--warn);stroke-width:2.3}
+.node-g.alert rect{fill:var(--badb);stroke:var(--bad);stroke-width:2.3}
+.pkt{opacity:0;transition:opacity .15s}.pkt.on{opacity:1}
+@keyframes dash{to{stroke-dashoffset:-24}}
+/* Pool slots */
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pgrid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.slot{border:1px solid var(--line2);background:var(--soft);border-radius:8px;padding:6px 8px;text-align:left;min-height:0;width:100%}
+.slot.busy{background:var(--accb);border-color:var(--acc)}
+.slot.stale{background:var(--warnb);border-color:var(--warn)}
+.slot.pulse{animation:pop .4s ease}
+@keyframes pop{0%{transform:scale(.94)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
+.logbox{max-height:240px;overflow-y:auto;font:12px/1.45 var(--mono);display:flex;flex-direction:column;gap:6px}
+.logitem{display:flex;gap:8px;align-items:flex-start;padding-bottom:6px;border-bottom:0.5px solid var(--line)}
+.logitem:last-child{border-bottom:0;padding-bottom:0}
+.evitem{background:var(--soft);border:0.5px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px}
+details.dec{background:var(--card);border:0.5px solid var(--line);border-radius:10px;padding:12px 14px}
+details.dec summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-weight:600;font-size:14px}
+details.dec summary::-webkit-details-marker{display:none}
+details.dec .body{margin-top:10px;padding-top:10px;border-top:0.5px solid var(--line);font-size:13px;display:flex;flex-direction:column;gap:8px}
+.callout{background:var(--soft);border-left:3px solid var(--acc);border-radius:0 8px 8px 0;padding:11px 14px;font-size:14px;margin:14px 0}
+@media(max-width:960px){
+  .split-map,.split-lc,.split-j{grid-template-columns:minmax(0,1fr)}
+  .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g5{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:640px){
+  nav{position:static}
+  .g2,.g3,.g4,.g5,.arc{grid-template-columns:minmax(0,1fr)}
+  .pgrid4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stack thead{display:none}
+  .stack tr{display:grid;padding:10px 0;border-bottom:0.5px solid var(--line)}
+  .stack td{border:0;padding:2px 0}
+  .stack td::before{content:attr(data-l) ": ";color:var(--mut);font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<nav aria-label="Sections">
+  <div class="scroll">
+    <a href="#top">Overview</a>
+    <a href="#prereq-auto">1. Auto-Config</a>
+    <a href="#prereq-life">2. Bean Lifecycle</a>
+    <a href="#prereq-jdbc">3. HikariCP &amp; Java 21</a>
+    <a href="#design-map">4. Class Map</a>
+    <a href="#design-threads">5. Threads &amp; Phases</a>
+    <a href="#design-cmp">6. Static vs Dynamic</a>
+    <a href="#runtime-sim">7. Live Simulator</a>
+    <a href="#runtime-journey">8. Event Tracer</a>
+    <a href="#runtime-curve">9. Timing &amp; Decisions</a>
+  </div>
+</nav>
+
+<main>
+<header id="top">
+  <p class="tiny">Interactive Presentation Guide · 20 December 2026 · Source: <a href="https://github.com/byte-oasis/common-vault-starter">common-vault-starter</a> · Companion to <a href="vault-deployment-flow.html">Two clocks, one certificate</a></p>
+  <h1>Understanding <span class="mono" style="font-size:.8em">common-vault-starter</span>: from Spring basics to live rotation</h1>
+  <p class="lead">One combined page for explaining how <code>com.byteoasis:common-vault-starter</code> works end to end — starting with the Spring Boot and HikariCP foundations it relies on, mapping all 14 Java types and threads, and ending with a live interactive 90-day static-role simulator.</p>
+
+  <div class="figs">
+    <div class="fig"><b>14 types · 2 SPIs</b><span>small, zero-fork wrapper over Spring Vault</span></div>
+    <div class="fig"><b>Boot 4.2 · Java 21</b><span>Spring Cloud 2026.0 · Vault 1.20 · PG 17</span></div>
+    <div class="fig"><b>Static + Dynamic</b><span>one shared binding core, two strategies</span></div>
+    <div class="fig"><b>90d · CERT auth</b><span><code>ttl + 2s</code> precision + <code>28P01</code> recovery</span></div>
+  </div>
+
+  <div class="arc">
+    <a href="#prereq-auto"><span class="chip c-warn">Part I · Foundations</span><b>Spring &amp; HikariCP recap</b><span>ConfigData, <code>@Conditional</code>, 7-stage Bean lifecycle, <code>DriverDataSource</code>, SQLState <code>28*</code>, Java 21</span></a>
+    <a href="#design-map"><span class="chip c-acc">Part II · Architecture</span><b>Code design &amp; threads</b><span>Interactive 4-layer class map, 4 runtime threads, locks, and Static vs Dynamic strategy split</span></a>
+    <a href="#runtime-sim"><span class="chip c-ok">Part III · Live Demo</span><b>Simulator &amp; timing</b><span>Playable 90-day clock, forced-rotation bursts, step-by-step tracer, <code>delayAfter()</code> curve &amp; 8 decisions</span></a>
+  </div>
+</header>
+
+<!-- ================================================================== -->
+<!-- PART I: PREREQUISITES                                              -->
+<!-- ================================================================== -->
+<section id="prereq-auto">
+  <span class="part-tag">Part I · Background Knowledge</span>
+  <h2>1. Spring Boot auto-configuration &amp; <code>@Conditional</code></h2>
+  <p>Two separate SPI files run at completely different moments during <code>SpringApplication.run()</code>. Mixing them up is the #1 reason starters misbehave — especially with Vault.</p>
+
+  <div class="g5 mt2">
+    <div class="panel">
+      <span class="chip c-warn mb1">Stage 1 · Pre-context</span>
+      <h4 class="mono">spring.factories</h4>
+      <p class="small">Loads <code>ConfigDataLocationResolver</code> before any bean exists. Reads <code>vault://</code> via <code>Binder</code>.</p>
+    </div>
+    <div class="panel">
+      <span class="chip c-warn mb1">Stage 2 · Environment</span>
+      <h4 class="mono">PropertySource</h4>
+      <p class="small">Each import adds a named source to <code>ConfigurableEnvironment</code>. Exact lookup prevents reading stale overrides.</p>
+    </div>
+    <div class="panel">
+      <span class="chip c-acc mb1">Stage 3 · Discovery</span>
+      <h4 class="mono">AutoConfiguration.imports</h4>
+      <p class="small">Boot 3+/4.x list of auto-config classes (replaces old <code>EnableAutoConfiguration</code> in <code>spring.factories</code>).</p>
+    </div>
+    <div class="panel">
+      <span class="chip c-acc mb1">Stage 4 · Ordering</span>
+      <h4 class="mono">after / beforeName</h4>
+      <p class="small">Orders auto-configs cleanly without hard-importing optional classes: <code>Vault → Starter → JDBC</code>.</p>
+    </div>
+    <div class="panel">
+      <span class="chip c-ok mb1">Stage 5 · Filtering</span>
+      <h4 class="mono">@Conditional*</h4>
+      <p class="small">Skips classes or beans whose conditions fail so the same starter works safely across different apps.</p>
+    </div>
+  </div>
+
+  <div class="card mt2">
+    <div class="between mb1">
+      <div>
+        <h4>Interactive <code>@Conditional</code> simulator</h4>
+        <p class="small" style="margin:0">Toggle settings below to see exactly which beans Spring registers from <code>VaultCredentialAutoConfiguration</code>.</p>
+      </div>
+    </div>
+    <div class="split-lc mt1">
+      <div class="panel" style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+        <label class="between" style="cursor:pointer"><span class="mono">spring.cloud.vault.enabled</span><input id="cond-vault" type="checkbox" checked></label>
+        <label class="between" style="cursor:pointer"><span class="mono">spring.cloud.vault.database.enabled</span><input id="cond-db" type="checkbox" checked></label>
+        <label class="between" style="cursor:pointer"><span class="mono">spring.cloud.vault.database.static-role</span><input id="cond-static" type="checkbox" checked></label>
+        <label class="between" style="cursor:pointer"><span class="mono">static-role.retry-on-auth-failure</span><input id="cond-retry" type="checkbox" checked></label>
+        <label class="between" style="cursor:pointer"><span class="mono">session.lifecycle.enabled</span><input id="cond-sess" type="checkbox" checked></label>
+        <label class="between" style="cursor:pointer"><span>HikariCP on classpath</span><input id="cond-hikari" type="checkbox" checked></label>
+        <label class="between" style="cursor:pointer"><span>App defines custom <code>DatabaseCredentialUpdater</code></span><input id="cond-custom" type="checkbox"></label>
+      </div>
+      <div id="cond-output" class="g2" style="align-content:start"></div>
+    </div>
+  </div>
+
+  <div class="g3 mt2">
+    <div class="card">
+      <h4>Why <code>Binder</code> instead of <code>@Value</code>?</h4>
+      <p class="small" style="margin:0">During <code>ConfigDataLocationResolver</code>, no bean container exists yet. <code>context.getBinder()</code> binds relaxed names (<code>static-role</code> / <code>staticRole</code>) straight from already-loaded sources.</p>
+    </div>
+    <div class="card">
+      <h4>Exact <code>PropertySource</code> lookup</h4>
+      <p class="small" style="margin:0"><code>env.getProperty("spring.datasource.username")</code> could pick up an env var or YAML fallback. <code>getPropertySources().get(role.getName())</code> reads strictly from Vault's response.</p>
+    </div>
+    <div class="card">
+      <h4><code>ObjectProvider&lt;T&gt;</code></h4>
+      <p class="small" style="margin:0">Provides lazy, optional (<code>getIfAvailable()</code>), and ordered (<code>orderedStream()</code>) bean resolution without failing startup when a bean is conditionally absent.</p>
+    </div>
+  </div>
+</section>
+
+<section id="prereq-life">
+  <h2>2. The 7 Spring Bean lifecycle stages</h2>
+  <p>Click through each hook to see what already exists, what trap to avoid, and where <code>common-vault-starter</code> plugs in.</p>
+
+  <div class="card mt2">
+    <div class="between mb1">
+      <div id="lc-steps" class="row"></div>
+      <div class="row">
+        <button id="lc-prev" type="button">Prev</button>
+        <button id="lc-next" type="button" class="pri">Next</button>
+      </div>
+    </div>
+    <div class="split-lc mt1">
+      <div class="panel">
+        <div class="between mb1">
+          <h3 id="lc-title" style="margin:0"></h3>
+          <span id="lc-badge" class="chip c-acc mono"></span>
+        </div>
+        <p id="lc-what" style="font-size:14px"></p>
+        <div class="g2 mt1">
+          <div class="card" style="padding:10px 12px">
+            <div class="tiny" style="color:var(--ok);font-weight:600;margin-bottom:3px">Safe to assume</div>
+            <p id="lc-safe" class="small" style="margin:0"></p>
+          </div>
+          <div class="card" style="padding:10px 12px">
+            <div class="tiny" style="color:var(--bad);font-weight:600;margin-bottom:3px">Trap</div>
+            <p id="lc-trap" class="small" style="margin:0"></p>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="tiny" style="font-weight:600;margin-bottom:4px">Used by <code>common-vault-starter</code></div>
+        <div id="lc-class" class="mono" style="font-weight:600;color:var(--acc);margin-bottom:6px"></div>
+        <p id="lc-use" class="small"></p>
+        <pre id="lc-code"></pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="g3 mt2" id="lc-quiz"></div>
+</section>
+
+<section id="prereq-jdbc">
+  <h2>3. JDBC wrappers, HikariCP, SQLState &amp; Java 21</h2>
+  <p>A frequent misconception: <code>RetryOnAuthFailureDataSource</code> does <strong>not</strong> wrap your repository or SQL queries. It sits <em>inside</em> HikariCP around raw physical login creation.</p>
+
+  <div class="card mt2 scroll">
+    <svg class="fig-svg" viewBox="0 0 820 120" style="min-width:650px" role="img" aria-label="Nested DataSource layers from JdbcTemplate to HikariDataSource to RetryOnAuthFailureDataSource to DriverDataSource">
+      <defs>
+        <marker id="ja2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--mut)"/></marker>
+      </defs>
+      <rect x="10" y="26" width="128" height="68" rx="8" fill="var(--soft)" stroke="var(--line2)" stroke-width="1.3"/>
+      <text x="74" y="54" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">JdbcTemplate</text>
+      <text x="74" y="74" text-anchor="middle" font-size="12" fill="var(--mut)">SQL / txns</text>
+      <line x1="138" y1="60" x2="164" y2="60" stroke="var(--mut)" stroke-width="1.5" marker-end="url(#ja2)"/>
+      <rect x="166" y="26" width="138" height="68" rx="8" fill="var(--soft)" stroke="var(--line2)" stroke-width="1.3" stroke-dasharray="5 3"/>
+      <text x="235" y="54" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">DelegatingDS</text>
+      <text x="235" y="74" text-anchor="middle" font-size="12" fill="var(--mut)">optional Spring</text>
+      <line x1="304" y1="60" x2="330" y2="60" stroke="var(--mut)" stroke-width="1.5" marker-end="url(#ja2)"/>
+      <rect x="332" y="18" width="160" height="84" rx="10" fill="var(--accb)" stroke="var(--acc)" stroke-width="2"/>
+      <text x="412" y="47" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">HikariDataSource</text>
+      <text x="412" y="67" text-anchor="middle" font-size="12" fill="var(--acc)">pool + MXBeans</text>
+      <text x="412" y="86" text-anchor="middle" font-size="12" fill="var(--mut)">setCredentials()</text>
+      <line x1="492" y1="60" x2="518" y2="60" stroke="var(--mut)" stroke-width="1.5" marker-end="url(#ja2)"/>
+      <rect x="520" y="18" width="150" height="84" rx="10" fill="var(--okb)" stroke="var(--ok)" stroke-width="2"/>
+      <text x="595" y="47" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">RetryOnAuthDS</text>
+      <text x="595" y="67" text-anchor="middle" font-size="12" fill="var(--ok)">1 login retry</text>
+      <text x="595" y="86" text-anchor="middle" font-size="12" fill="var(--mut)">SQLState 28*</text>
+      <line x1="670" y1="60" x2="696" y2="60" stroke="var(--mut)" stroke-width="1.5" marker-end="url(#ja2)"/>
+      <rect x="698" y="26" width="112" height="68" rx="8" fill="var(--soft)" stroke="var(--line2)" stroke-width="1.3"/>
+      <text x="754" y="54" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">DriverDS</text>
+      <text x="754" y="74" text-anchor="middle" font-size="12" fill="var(--mut)">→ PG login</text>
+    </svg>
+    <p class="small" style="margin:8px 0 0">Because no SQL statement or transaction has started yet inside <code>DriverDataSource.getConnection(user, pw)</code>, retrying a rejected login once can never duplicate writes.</p>
+  </div>
+
+  <div class="g2 mt2">
+    <div class="card">
+      <div class="between mb1">
+        <h4 style="margin:0">Try <code>softEvictConnections()</code></h4>
+        <div class="row">
+          <button id="se-evict" type="button" class="pri">Swap &amp; Evict</button>
+          <button id="se-reset" type="button">Reset</button>
+        </div>
+      </div>
+      <p class="small">Click a slot to toggle <strong>busy / idle</strong>, then swap credentials. Idle slots recycle right away; busy ones drain on return.</p>
+      <div id="se-grid" class="pgrid4 mt1"></div>
+      <p id="se-msg" class="tiny mono mt1" style="margin-bottom:0">Pool credentials: pw-v1</p>
+    </div>
+
+    <div class="card">
+      <div class="between mb1">
+        <h4 style="margin:0">Timeout budget calculator</h4>
+        <span id="to-badge" class="chip c-ok">OK</span>
+      </div>
+      <p class="small">A <code>28P01</code> re-read runs on Hikari's connection thread. Keep Vault timeouts strictly below Hikari's wait timeout.</p>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px">
+        <label><div class="kv"><span class="mono">vault.connection-timeout</span><span id="to-vc-v" class="mono num">5s</span></div><input id="to-vc" type="range" min="1" max="20" value="5"></label>
+        <label><div class="kv"><span class="mono">vault.read-timeout</span><span id="to-vr-v" class="mono num">15s</span></div><input id="to-vr" type="range" min="1" max="30" value="15"></label>
+        <label><div class="kv"><span class="mono">hikari.connection-timeout</span><span id="to-hc-v" class="mono num">30s</span></div><input id="to-hc" type="range" min="5" max="60" value="30"></label>
+      </div>
+      <div class="kv mt1"><span class="tiny">Vault worst-case / Hikari cap</span><span id="to-sum" class="mono num" style="font-weight:600">20s / 30s</span></div>
+      <div class="bar"><div id="to-bar" style="width:66%;background:var(--ok)"></div></div>
+    </div>
+  </div>
+
+  <div class="g2 mt2">
+    <div class="card">
+      <h4>SQLState class <code>28xxx</code> &amp; atomic <code>setCredentials()</code></h4>
+      <p class="small" style="margin:0">PostgreSQL returns <code>28P01</code> on invalid password. <code>RetryOnAuthFailureDataSource</code> iterates the full <code>SQLException</code> chain (causes + next exceptions). And <code>HikariConfigMXBean.setCredentials(Credentials.of(u, p))</code> replaces username and password in one atomic write — unlike two separate setter calls.</p>
+    </div>
+    <div class="card">
+      <h4>Java 21 &amp; concurrency idioms used</h4>
+      <p class="small" style="margin:0">Immutable <code>record</code>s with redacted <code>toString()</code> · <code>volatile</code> (visibility) vs <code>synchronized</code> (atomicity) · <code>Thread.ofPlatform().daemon()</code> · <code>setRemoveOnCancelPolicy(true)</code> + monotonic <code>revision</code> · <code>addSuppressed()</code> on double login error · JSpecify <code>@Nullable</code>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================== -->
+<!-- PART II: CODE DESIGN                                               -->
+<!-- ================================================================== -->
+<section id="design-map">
+  <span class="part-tag">Part II · Code Design</span>
+  <h2>4. Interactive 4-layer class &amp; wiring map</h2>
+  <p>Click any box to inspect its contract, key methods, rationale, and animated dependencies. Filter by slice to focus a presentation slide on one path at a time.</p>
+
+  <div class="card mt2 between">
+    <div class="row" role="group" aria-label="Filter subsystem">
+      <span class="tiny" style="font-weight:600;margin-right:4px">Slice:</span>
+      <button type="button" class="pill" data-flt="all" aria-pressed="true">All</button>
+      <button type="button" class="pill" data-flt="static" aria-pressed="false">Static Role</button>
+      <button type="button" class="pill" data-flt="dynamic" aria-pressed="false">Dynamic Role</button>
+      <button type="button" class="pill" data-flt="token" aria-pressed="false">Token Lifecycle</button>
+      <button type="button" class="pill" data-flt="ext" aria-pressed="false">Extension Points</button>
+    </div>
+    <div class="row tiny">
+      <span><strong style="color:var(--warn)">■</strong> incoming (calls / wires)</span>
+      <span><strong style="color:var(--ok)">■</strong> outgoing (uses / emits)</span>
+    </div>
+  </div>
+
+  <div class="split-map mt2">
+    <div class="card scroll">
+      <div class="between tiny mb1">
+        <span>Click any box to inspect · solid = class · dashed = interface/record · dotted = external</span>
+      </div>
+      <svg id="arch-svg" class="fig-svg" viewBox="0 0 900 470" style="min-width:740px" role="img" aria-label="Interactive 4-layer class diagram of common-vault-starter"></svg>
+    </div>
+    <aside id="inspector" class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="between" style="border-bottom:0.5px solid var(--line);padding-bottom:8px">
+        <div>
+          <div id="ins-pkg" class="tiny mono"></div>
+          <h3 id="ins-name" class="mono" style="margin:0;font-size:15.5px;font-weight:600;overflow-wrap:anywhere"></h3>
+        </div>
+        <span id="ins-kind" class="chip c-acc"></span>
+      </div>
+      <p id="ins-summary" style="font-size:13.5px;margin:0"></p>
+      <div>
+        <div class="tiny" style="font-weight:600;margin-bottom:4px">Extends / Implements / Hook</div>
+        <div id="ins-ifaces" class="row"></div>
+      </div>
+      <div>
+        <div class="tiny" style="font-weight:600;margin-bottom:4px">Key Methods &amp; Fields</div>
+        <ul id="ins-methods" class="mono" style="margin:0;padding:10px 12px 10px 24px;background:var(--soft);border-radius:8px;font-size:12px;line-height:1.6"></ul>
+      </div>
+      <div>
+        <div class="tiny" style="font-weight:600;margin-bottom:4px">Why it exists</div>
+        <p id="ins-why" class="small" style="margin:0;border-left:3px solid var(--acc);background:var(--soft);padding:8px 10px;border-radius:0 6px 6px 0"></p>
+      </div>
+      <div class="g2">
+        <div class="panel" style="padding:8px 10px">
+          <div class="tiny" style="color:var(--warn);font-weight:600;margin-bottom:4px">Incoming</div>
+          <div id="ins-in" class="row"></div>
+        </div>
+        <div class="panel" style="padding:8px 10px">
+          <div class="tiny" style="color:var(--ok);font-weight:600;margin-bottom:4px">Outgoing</div>
+          <div id="ins-out" class="row"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<section id="design-threads">
+  <h2>5. Boot-to-shutdown phases &amp; concurrency model</h2>
+  <p>Every class sits in the earliest safe lifecycle phase, and four distinct threads collaborate without holding Spring Vault's internal login lock across listener callbacks.</p>
+
+  <div id="life-grid" class="g4 mt2"></div>
+
+  <div class="g2 mt2">
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">1. Caller / Hikari thread</h4><span class="chip c-warn mono">28P01</span></div>
+      <p class="small">Runs <code>RetryOnAuthFailureDataSource.getConnection()</code>. Enters <code>synchronized refreshAfterAuthFailure()</code> — coalescing concurrent callers and enforcing <code>minRereadInterval (10s)</code>.</p>
+    </div>
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">2. SessionManager thread</h4><span class="chip c-bad mono">login lock!</span></div>
+      <p class="small">Fires <code>AfterLoginEvent</code> <em>inside</em> Spring's login lock. <code>VaultTokenLifecycleWatcher</code> captures <code>Instant.now()</code> and immediately hands off to its executor to prevent deadlocks.</p>
+    </div>
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">3. <code>vault-token-lifecycle</code></h4><span class="chip c-acc mono">daemon · 1 thread</span></div>
+      <p class="small">Runs eager <code>manager.getSessionToken()</code> re-logins (deduplicated via <code>reloginPending</code>) and fans out <code>TokenChangeListener.onTokenChanged(Instant)</code>.</p>
+    </div>
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">4. <code>vault-database-credentials</code></h4><span class="chip c-ok mono">daemon · sched(1)</span></div>
+      <p class="small">Owned by <code>CredentialMaintenance</code>. Checks <code>revision == expected</code> inside <code>synchronized(this)</code> so cancelled tasks can never clobber newer schedules.</p>
+    </div>
+  </div>
+</section>
+
+<section id="design-cmp">
+  <h2>6. One shared core, two strategies: Static vs Dynamic</h2>
+  <p><code>DatabaseRole.Static</code> and <code>DatabaseRole.Dynamic</code> select exactly one strategy bean. Both extend <code>CredentialMaintenance</code> and apply updates through <code>DatabaseCredentialBinding</code>.</p>
+
+  <div class="row mt1 mb2">
+    <button type="button" class="pill" data-cf="all" aria-pressed="true">Side-by-side</button>
+    <button type="button" class="pill" data-cf="shared" aria-pressed="false">Highlight shared core</button>
+  </div>
+
+  <div class="g3">
+    <div id="cmp-static" class="card" style="border-color:var(--acc);transition:opacity .2s">
+      <div class="between mb1"><span class="chip c-acc">Static Role</span><code class="tiny">static-creds/</code></div>
+      <h4 class="mono">StaticCredentialRefresher</h4>
+      <ul class="small" style="margin:6px 0 0;padding-left:18px;line-height:1.65">
+        <li><code>Mode.RENEW</code> kept during ConfigData</li>
+        <li>Polls <code>ttl + 2s</code> (max <code>5m</code>), backoff at <code>ttl == 0</code></li>
+        <li>Reactive <code>RetryOnAuthFailureDataSource</code> on <code>28*</code></li>
+        <li>Listens for <code>SecretLeaseCreatedEvent</code> on secret restart</li>
+      </ul>
+    </div>
+    <div class="card" style="border:1.5px solid var(--ok);background:var(--okb)">
+      <div style="text-align:center;margin-bottom:8px"><span class="chip c-ok">Shared Core (Identical)</span></div>
+      <div style="display:flex;flex-direction:column;gap:6px;text-align:center" class="mono">
+        <div style="background:var(--card);border:0.5px solid var(--line);border-radius:6px;padding:6px;font-size:12.5px;font-weight:500">CredentialMaintenance</div>
+        <div style="background:var(--card);border:0.5px solid var(--line);border-radius:6px;padding:6px;font-size:12.5px;font-weight:500">DatabaseCredentialBinding</div>
+        <div style="background:var(--card);border:0.5px solid var(--line);border-radius:6px;padding:6px;font-size:12.5px;font-weight:500">HikariCredentialUpdater</div>
+        <div style="background:var(--card);border:0.5px solid var(--line);border-radius:6px;padding:6px;font-size:12.5px;font-weight:500">DatabaseCredentialsRotatedEvent</div>
+        <div style="background:var(--card);border:0.5px solid var(--line);border-radius:6px;padding:6px;font-size:12.5px;font-weight:500">VaultTokenLifecycleWatcher</div>
+      </div>
+    </div>
+    <div id="cmp-dynamic" class="card" style="transition:opacity .2s">
+      <div class="between mb1"><span class="chip c-mut">Dynamic Role</span><code class="tiny">creds/</code></div>
+      <h4 class="mono">DatabaseCredentialRotator</h4>
+      <ul class="small" style="margin:6px 0 0;padding-left:18px;line-height:1.65">
+        <li><code>Mode.ROTATE</code> set inside ConfigData</li>
+        <li>Single lease in <code>SecretLeaseContainer</code></li>
+        <li>Handles <code>SecretNotFoundEvent</code> &amp; late errors</li>
+        <li>Rotates on token change if <code>lastRead &lt; loginTime</code></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="scroll mt2">
+    <table class="stack">
+      <thead><tr><th>Concern</th><th>Static role</th><th>Dynamic role</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Concern">DB username</td><td data-l="Static role">Same fixed user; password rotates</td><td data-l="Dynamic role">New ephemeral <code>v-...</code> user each rotation</td></tr>
+        <tr><td data-l="Concern">Event <code>leaseId</code></td><td data-l="Static role"><code>null</code></td><td data-l="Dynamic role"><code>database/creds/&lt;role&gt;/&lt;id&gt;</code></td></tr>
+        <tr><td data-l="Concern">Token replacement</td><td data-l="Static role">Password survives; catches secret restart</td><td data-l="Dynamic role">Rotates lease onto the new token</td></tr>
+        <tr><td data-l="Concern">Reactive <code>28P01</code></td><td data-l="Static role">Yes (<code>RetryOnAuthFailureDataSource</code>)</td><td data-l="Dynamic role">No (prevented by rotating before <code>max_ttl</code>)</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ================================================================== -->
+<!-- PART III: LIVE RUNTIME DEMO                                        -->
+<!-- ================================================================== -->
+<section id="runtime-sim">
+  <span class="part-tag">Part III · Live Runtime &amp; Presentation Demo</span>
+  <h2>7. Live static-role simulator (90-day clock)</h2>
+  <p>Trigger real events live during your talk: jump to <code>T−5m 10s</code> to watch precision scheduling, force-rotate in Vault and fire a <strong>5× burst</strong> to prove coalescing, take Vault offline, or test token renewal I/O blips vs expiry.</p>
+
+  <div class="card mt2">
+    <div class="between mb1">
+      <div class="row" style="font-size:13px">
+        <span>Clock <strong id="sim-clock" class="mono num" style="background:var(--soft);padding:2px 8px;border-radius:6px">Day 0 · 00:00:00</strong></span>
+        <span>Next rotation <strong id="sim-ttl-readout" class="mono num" style="color:var(--acc)">90d 00h 00m 00s</strong></span>
+        <span>Next check <strong id="sim-check-readout" class="mono num">in 5m 00s</strong></span>
+      </div>
+      <div class="row">
+        <button id="sim-pause" type="button">Pause Clock</button>
+        <button id="sim-reset" type="button">Reset</button>
+      </div>
+    </div>
+    <div class="row" style="padding-top:10px;border-top:0.5px solid var(--line)">
+      <button id="act-jump" type="button" class="pri">Jump to T−5m 10s</button>
+      <button id="act-force-rotate" type="button" class="warn-b">Force Rotate in Vault</button>
+      <button id="act-new-conn" type="button" class="acc-b">Open New DB Connection</button>
+      <button id="act-burst" type="button">5× Burst (Thundering Herd)</button>
+      <button id="act-vault-outage" type="button" class="bad-b">Take Vault Offline</button>
+      <button id="act-token-io" type="button">Token I/O Blip</button>
+      <button id="act-token-expire" type="button">Expire Vault Token</button>
+    </div>
+  </div>
+
+  <div class="card scroll mt2">
+    <div class="between tiny mb1">
+      <strong style="color:var(--ink)">Live Message Flow</strong>
+      <span id="sim-bus-status">Steady state: polling static-creds/app-static every 5m</span>
+    </div>
+    <svg id="sim-svg" class="fig-svg" viewBox="0 0 820 136" style="min-width:620px" role="img" aria-label="Live message flow between HikariCP, common-vault-starter, Vault, and PostgreSQL">
+      <defs>
+        <marker id="sa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--mut)"/></marker>
+        <marker id="sa-acc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--acc)"/></marker>
+        <marker id="sa-bad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--bad)"/></marker>
+        <marker id="sa-warn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--warn)"/></marker>
+      </defs>
+      <path id="se-app-pg" class="edge-p" d="M 185 42 C 310 6, 510 6, 635 42" marker-end="url(#sa)"/>
+      <text x="410" y="19" text-anchor="middle" font-size="12" fill="var(--mut)">getConnection(user, pw) · 28P01 on stale password</text>
+      <path id="se-app-st" class="edge-p" d="M 185 88 L 245 88" marker-end="url(#sa)"/>
+      <text x="215" y="106" text-anchor="middle" font-size="12" fill="var(--mut)">28P01</text>
+      <path id="se-st-app" class="edge-p" d="M 245 64 L 185 64" marker-end="url(#sa)"/>
+      <text x="215" y="57" text-anchor="middle" font-size="12" fill="var(--mut)">swap</text>
+      <path id="se-st-vt" class="edge-p" d="M 415 76 L 475 76" marker-end="url(#sa)"/>
+      <text x="445" y="68" text-anchor="middle" font-size="12" fill="var(--mut)">read/login</text>
+      <path id="se-vt-pg" class="edge-p" d="M 605 76 L 635 76" marker-end="url(#sa)"/>
+      <text x="620" y="106" text-anchor="middle" font-size="12" fill="var(--mut)">ALTER ROLE</text>
+      <g id="sn-app" class="node-g"><rect class="ext" x="15" y="42" width="170" height="66" rx="10"/><text x="100" y="68" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">HikariCP Pool</text><text id="sn-app-sub" x="100" y="88" text-anchor="middle" font-size="12" font-family="var(--mono)" fill="var(--mut)">pw-v1</text></g>
+      <g id="sn-st" class="node-g"><rect x="245" y="42" width="170" height="66" rx="10"/><text x="330" y="68" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">Vault Starter</text><text id="sn-st-sub" x="330" y="88" text-anchor="middle" font-size="12" font-family="var(--mono)" fill="var(--mut)">5m poll</text></g>
+      <g id="sn-vt" class="node-g"><rect class="ext" x="475" y="42" width="130" height="66" rx="10"/><text x="540" y="68" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">Vault</text><text id="sn-vt-sub" x="540" y="88" text-anchor="middle" font-size="12" font-family="var(--mono)" fill="var(--mut)">UP · pw-v1</text></g>
+      <g id="sn-pg" class="node-g"><rect class="ext" x="635" y="42" width="170" height="66" rx="10"/><text x="720" y="68" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">PostgreSQL</text><text id="sn-pg-sub" x="720" y="88" text-anchor="middle" font-size="12" font-family="var(--mono)" fill="var(--mut)">accepts pw-v1</text></g>
+      <circle id="sim-pkt" class="pkt" r="5.5" cx="0" cy="0" fill="var(--acc)"/>
+    </svg>
+  </div>
+
+  <div class="g4 mt2">
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">HikariCP Pool</h4><span id="badge-sync" class="chip c-ok">In sync</span></div>
+      <div class="kv"><span class="tiny">Pool password</span><span id="pool-pw" class="mono" style="color:var(--acc);font-weight:600">pw-v1</span></div>
+      <div class="tiny mt1 mb1">6 connections (click to toggle busy/idle)</div>
+      <div id="pool-grid" class="pgrid"></div>
+    </div>
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">Starter State</h4><span id="badge-mode" class="chip c-acc">5m poll</span></div>
+      <div class="kv"><span class="tiny">current (redacted)</span><span id="st-current" class="mono">pw-v1</span></div>
+      <div class="kv"><span class="tiny">overdueDelay</span><span id="st-overdue" class="mono">none</span></div>
+      <div class="kv"><span class="tiny">Vault calls saved</span><span id="st-coalesced" class="mono num" style="color:var(--ok);font-weight:600">0</span></div>
+      <div class="kv mt1"><span class="tiny">minReread (10s)</span><span id="st-cd-lbl" class="mono num" style="color:var(--ok)">ready</span></div>
+      <div class="bar"><div id="st-cd-bar" style="width:0%;background:var(--warn)"></div></div>
+      <div class="kv mt1"><span class="tiny">Token (<span id="tok-id" class="mono">T1</span>)</span><span id="tok-status" class="mono" style="color:var(--ok)">valid</span></div>
+      <div class="bar"><div id="tok-bar" style="width:100%;background:var(--acc)"></div></div>
+    </div>
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">HashiCorp Vault</h4><span id="badge-vault" class="chip c-ok">Reachable</span></div>
+      <div class="kv"><span class="tiny">Active secret</span><span id="vault-pw" class="mono" style="color:var(--acc);font-weight:600">pw-v1</span></div>
+      <div class="kv"><span class="tiny">Rotation period</span><span class="mono num">90d</span></div>
+      <div class="kv"><span class="tiny">Reads received</span><span id="vault-reads" class="mono num" style="font-weight:600">1</span></div>
+      <div class="kv"><span class="tiny">Auth method</span><span class="mono">CERT (mTLS)</span></div>
+    </div>
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">PostgreSQL</h4><span class="chip c-mut">PG 17</span></div>
+      <div class="kv"><span class="tiny">Accepted pw</span><span id="pg-pw" class="mono" style="color:var(--acc);font-weight:600">pw-v1</span></div>
+      <div class="kv"><span class="tiny">Logins OK</span><span id="pg-ok" class="mono num" style="color:var(--ok);font-weight:600">6</span></div>
+      <div class="kv"><span class="tiny">Rejected (28P01)</span><span id="pg-err" class="mono num" style="color:var(--bad);font-weight:600">0</span></div>
+      <div class="kv"><span class="tiny">Recovered</span><span id="pg-recovered" class="mono num" style="color:var(--acc);font-weight:600">0</span></div>
+    </div>
+  </div>
+
+  <div class="g2 mt2">
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">Sanitized Runtime Log</h4><span class="tiny">No passwords ever logged</span></div>
+      <div id="sim-log" class="logbox"></div>
+    </div>
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0"><code>DatabaseCredentialsRotatedEvent</code> stream</h4><span class="tiny">Published after <code>setCredentials()</code></span></div>
+      <div id="sim-events" class="logbox" style="font-family:var(--sans)"></div>
+    </div>
+  </div>
+</section>
+
+<section id="runtime-journey">
+  <h2>8. Step-by-step static-role event tracer</h2>
+  <p>Walk your audience through each scenario step by step — with animated packet flow and the exact code detail behind each transition.</p>
+
+  <div class="card mt2">
+    <div class="between mb2">
+      <div class="row" role="group" aria-label="Journey scenario">
+        <button type="button" class="pill" data-sc="boot" aria-pressed="true">Startup Wiring</button>
+        <button type="button" class="pill" data-sc="sched" aria-pressed="false">Scheduled (Day 90)</button>
+        <button type="button" class="pill" data-sc="forced" aria-pressed="false">Forced (28P01)</button>
+        <button type="button" class="pill" data-sc="token" aria-pressed="false">Token Blip &amp; Re-login</button>
+      </div>
+      <div class="row">
+        <button id="j-back" type="button">Back</button>
+        <button id="j-next" type="button" class="pri">Next</button>
+        <button id="j-play" type="button" class="acc-b">Auto-Play</button>
+      </div>
+    </div>
+    <div id="j-pills" class="row mb1"></div>
+    <div class="panel scroll">
+      <svg id="j-svg" class="fig-svg" viewBox="0 0 780 334" style="min-width:650px" role="img" aria-label="Step-by-step architecture tracer for static role flows"></svg>
+    </div>
+    <div class="split-j mt2">
+      <div class="panel">
+        <div class="between mb1"><strong id="j-step-title"></strong><span id="j-step-count" class="tiny mono num"></span></div>
+        <p id="j-step-desc" style="font-size:14px;margin:0;color:var(--mut)"></p>
+      </div>
+      <div class="panel">
+        <div class="tiny" style="font-weight:600;margin-bottom:4px">Key code detail</div>
+        <pre id="j-step-code"></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="runtime-curve">
+  <h2>9. Refresh timing curve, guardrails &amp; 8 design decisions</h2>
+  <p>Slide <code>ttl</code> from 10m+ (representing 90 days) down to <code>0s</code> (overdue) to see how <code>StaticCredentialRefresher.delayAfter(ttl, changed)</code> transitions from gentle polling to precision timing to exponential backoff.</p>
+
+  <div class="card mt2">
+    <div class="g3">
+      <label class="small"><div class="kv"><span>Vault <code>ttl</code></span><span id="c-ttl-lbl" class="mono num" style="color:var(--acc);font-weight:600">3m 00s</span></div><input id="c-ttl" type="range" min="0" max="600" value="180"></label>
+      <label class="small"><div class="kv"><span><code>read-after-rotation</code></span><span id="c-rad-lbl" class="mono num">2s</span></div><input id="c-rad" type="range" min="1" max="15" value="2"></label>
+      <label class="small"><div class="kv"><span>Consecutive <code>ttl=0</code></span><span id="c-ov-lbl" class="mono num">1</span></div><input id="c-ov" type="range" min="1" max="9" value="1"></label>
+    </div>
+    <div class="g3 mt2">
+      <div class="panel"><div class="tiny">Branch taken</div><div id="c-branch" style="font-weight:600;font-size:13.5px;color:var(--acc)"></div></div>
+      <div class="panel"><div class="tiny">Next scheduled check</div><div id="c-delay" class="mono num" style="font-weight:600;font-size:19px"></div></div>
+      <div class="panel"><div class="tiny">Landing vs rotation</div><div id="c-landing" style="font-weight:600;font-size:13.5px"></div></div>
+    </div>
+    <div class="panel scroll mt2">
+      <svg id="c-svg" class="fig-svg" viewBox="0 0 740 198" style="min-width:560px" role="img" aria-label="Delay curve for StaticCredentialRefresher.delayAfter()"></svg>
+    </div>
+  </div>
+
+  <div class="between mt3 mb1">
+    <h3 style="margin:0">8 design decisions worth highlighting in a talk</h3>
+    <button id="dec-toggle-all" type="button">Expand All</button>
+  </div>
+  <div id="dec-list" class="g2"></div>
+
+  <div class="callout mt3">
+    <strong>Known limits to mention openly:</strong> single primary <code>DataSource</code> out of the box (define a custom <code>DatabaseCredentialUpdater</code> bean for multiple pools); <code>HikariRetryConfigurer</code> unwraps only Spring's <code>DelegatingDataSource</code>; only bare <code>vault:</code>/<code>vault://</code> carries the DB role; and the client TLS keystore (<code>client.p12</code>) is still read once at startup — align its expiry with your VM/app restart cadence.
+  </div>
+</section>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fmtDur = sec => {
+    sec = Math.max(0, Math.floor(sec));
+    const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    if (d > 0) return `${d}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`;
+    if (h > 0) return `${h}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`;
+    if (m > 0) return `${m}m ${String(s).padStart(2,'0')}s`;
+    return `${s}s`;
+  };
+  const fmtClock = sec => {
+    const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), s = Math.floor(sec % 60);
+    return `Day ${d} · ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  };
+  function animPkt(svg, pkt, pathId, colorVar, ms = 560) {
+    const p = svg.querySelector('#' + pathId);
+    if (!p || reduced || typeof p.getTotalLength !== 'function') { pkt.classList.remove('on'); return; }
+    const len = p.getTotalLength(), t0 = performance.now();
+    pkt.setAttribute('fill', `var(${colorVar})`);
+    pkt.classList.add('on');
+    const step = now => {
+      const q = Math.min(1, (now - t0) / ms), pt = p.getPointAtLength(len * q);
+      pkt.setAttribute('cx', pt.x.toFixed(1)); pkt.setAttribute('cy', pt.y.toFixed(1));
+      if (q < 1) requestAnimationFrame(step); else pkt.classList.remove('on');
+    };
+    requestAnimationFrame(step);
+  }
+
+  /* ==================== PART I: CONDITIONS ==================== */
+  function evalConditions() {
+    const vault = $('cond-vault').checked, db = $('cond-db').checked, isStatic = $('cond-static').checked,
+      retry = $('cond-retry').checked, sess = $('cond-sess').checked, hikari = $('cond-hikari').checked, custom = $('cond-custom').checked;
+    const beans = [
+      { n: 'VaultTokenLifecycleWatcher', on: vault && sess, why: !vault ? 'vault disabled' : !sess ? 'session.lifecycle disabled' : 'Matches Vault + session lifecycle' },
+      { n: 'DatabaseCredentialBinding', on: vault && db && (hikari || custom), fail: vault && db && !hikari && !custom, why: !vault || !db ? 'Vault/DB disabled' : (!hikari && !custom) ? 'THROWS: needs HikariCP or custom updater' : 'Binds exact Vault PropertySource' },
+      { n: 'StaticCredentialRefresher', on: vault && db && isStatic, why: !vault || !db ? 'Disabled' : isStatic ? '@Conditional(Static)' : 'Skipped (dynamic role)' },
+      { n: 'DatabaseCredentialRotator', on: vault && db && !isStatic, why: !vault || !db ? 'Disabled' : !isStatic ? '@Conditional(Dynamic)' : 'Skipped (static role)' },
+      { n: 'HikariCredentialUpdater', on: vault && db && hikari && !custom, why: custom ? 'Backed off (@ConditionalOnMissingBean)' : !hikari ? 'No HikariCP' : !vault || !db ? 'Disabled' : 'Default pool updater' },
+      { n: 'HikariRetryConfigurer', on: vault && db && hikari && !custom && isStatic && retry, why: custom ? 'Skipped (custom updater)' : !isStatic ? 'Skipped (dynamic)' : !retry ? 'retry-on-auth-failure=false' : !hikari ? 'No HikariCP' : !vault || !db ? 'Disabled' : 'Wraps DriverDS on 28*' }
+    ];
+    $('cond-output').innerHTML = beans.map(b => `<div class="panel" style="padding:10px 12px;border-color:${b.fail?'var(--bad)':b.on?'var(--ok)':'var(--line)'}">
+      <div class="between" style="gap:6px"><code style="font-size:12px;font-weight:500">${b.n}</code><span class="chip ${b.fail?'c-bad':b.on?'c-ok':'c-mut'}">${b.fail?'Fails':b.on?'On':'Off'}</span></div>
+      <div class="tiny mt1">${b.why}</div></div>`).join('');
+  }
+  ['cond-vault','cond-db','cond-static','cond-retry','cond-sess','cond-hikari','cond-custom'].forEach(id => $(id).addEventListener('change', evalConditions));
+  evalConditions();
+
+  /* ==================== PART I: LIFECYCLE ==================== */
+  const LC = [
+    { b: 'Stage 1', t: 'ConfigData (pre-context)', w: 'Runs before BeanFactory processes @Bean methods. Spring Boot loads ConfigDataLocationResolver from META-INF/spring.factories.', s: 'context.getBinder(), rewriting VaultConfigLocation metadata.', tr: 'No beans, @Value, or @Autowired exist yet.', c: 'VaultCredentialLocationResolver', u: 'Selects Mode.ROTATE for dynamic roles (keeps Mode.RENEW for static) before Spring Cloud Vault fetches the role.', code: 'resolveProfileSpecific(ctx, loc, profiles)' },
+    { b: 'Stage 2', t: 'Constructor / @Bean', w: 'Spring instantiates each bean and passes its required constructor/factory arguments.', s: 'Validating inputs, applying initial startup credentials.', tr: 'Avoid starting global listeners before other beans exist.', c: 'DatabaseCredentialBinding', u: 'Applies the initial credentials to HikariCP immediately, with no RotatedEvent.', code: 'updater.update(init.user(), init.pw());\ncurrent = init;' },
+    { b: 'Stage 3', t: 'BeanPostProcessor', w: 'Runs around every bean\'s initialization so you can inspect or wrap beans from other auto-configs.', s: 'Tweaking an unstarted DataSource.', tr: 'Eagerly injecting beans here can trigger premature init.', c: 'HikariRetryConfigurer', u: 'At Ordered.LOWEST_PRECEDENCE, unwraps DelegatingDataSource and wraps DriverDS while !pool.isRunning().', code: 'postProcessAfterInitialization(bean, name)' },
+    { b: 'Stage 4', t: 'InitializingBean', w: 'Runs on one bean immediately after its own dependencies are injected.', s: 'Starting this bean\'s timer or attaching its own listeners.', tr: 'Unrelated singletons may not be ready yet.', c: 'StaticRefresher / DynamicRotator', u: 'StaticRefresher reads a fresh ttl and starts its timer; DynamicRotator attaches LeaseListener.', code: 'afterPropertiesSet():\n  refresh("startup check", this::read);' },
+    { b: 'Stage 5', t: 'SmartInitializingSingleton', w: 'Runs once after ALL non-lazy singleton beans exist.', s: 'Wiring global listeners and querying collaborators.', tr: 'Not invoked for prototype beans.', c: 'VaultTokenLifecycleWatcher', u: 'Sets retainOnIoError, attaches auth listeners, records initial token baseline.', code: 'afterSingletonsInstantiated():\n  lifecycle.setLeaseStrategy(retainOnIoError());' },
+    { b: 'Stage 6', t: 'Runtime events', w: 'Publish/subscribe via ApplicationEventPublisher and @EventListener (synchronous by default).', s: 'Metrics, audit logs, downstream reactions.', tr: 'Uncaught listener exceptions propagate to the publisher.', c: 'DatabaseCredentialBinding.apply()', u: 'Publishes DatabaseCredentialsRotatedEvent after update succeeds, inside try/catch(RuntimeException).', code: 'try { publisher.publishEvent(event); }\ncatch (RuntimeException ex) { log.error(...); }' },
+    { b: 'Stage 7', t: 'DisposableBean', w: 'Runs during graceful ApplicationContext close (SIGTERM).', s: 'Cancelling timers, removing listeners, shutting down executors.', tr: 'A cancelled task may already be waiting on synchronized(this).', c: 'CredentialMaintenance & TokenWatcher', u: 'Bumps revision, cancels pending future, removes listeners, calls shutdownNow().', code: 'cancelPending();\ntimer.shutdownNow();' }
+  ];
+  let lcIdx = 0;
+  function renderLc() {
+    const s = LC[lcIdx];
+    $('lc-steps').innerHTML = LC.map((x, i) => `<button type="button" class="pill" data-i="${i}" aria-pressed="${i===lcIdx}">${i+1}. ${x.t.split(' ')[0]}</button>`).join('');
+    $('lc-steps').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { lcIdx = Number(b.dataset.i); renderLc(); }));
+    $('lc-badge').textContent = s.b; $('lc-title').textContent = s.t; $('lc-what').textContent = s.w;
+    $('lc-safe').textContent = s.s; $('lc-trap').textContent = s.tr;
+    $('lc-class').textContent = s.c; $('lc-use').textContent = s.u; $('lc-code').textContent = s.code;
+  }
+  $('lc-prev').addEventListener('click', () => { lcIdx = Math.max(0, lcIdx - 1); renderLc(); });
+  $('lc-next').addEventListener('click', () => { lcIdx = Math.min(LC.length - 1, lcIdx + 1); renderLc(); });
+  renderLc();
+
+  const QUIZ = [
+    { q: 'Switch dynamic role from RENEW to ROTATE before Spring Cloud Vault reads it?', a: 'ConfigDataLocationResolver', why: 'By the time @Bean runs, the RENEW lease is already registered.' },
+    { q: 'Wrap Hikari\'s inner DriverDataSource before connections open?', a: 'BeanPostProcessor (LOWEST)', why: 'Hikari forbids setDataSource() once pool.isRunning() is true.' },
+    { q: 'Wait until every singleton exists before attaching token listeners?', a: 'SmartInitializingSingleton', why: 'Avoids startup ordering races and circular dependencies.' }
+  ];
+  $('lc-quiz').innerHTML = QUIZ.map(x => `<details class="dec"><summary><span>${x.q}</span><span class="chip c-acc">Reveal</span></summary><div class="body"><strong style="color:var(--ok)">${x.a}</strong><span class="small">${x.why}</span></div></details>`).join('');
+
+  /* ==================== PART I: SOFT EVICT & TIMEOUT ==================== */
+  let seVer = 1, seSlots = [];
+  function resetSe() {
+    seVer = 1;
+    seSlots = [{id:1,state:'idle',pw:'pw-v1',drain:false},{id:2,state:'busy',pw:'pw-v1',drain:false},{id:3,state:'idle',pw:'pw-v1',drain:false},{id:4,state:'busy',pw:'pw-v1',drain:false}];
+    $('se-msg').textContent = 'Pool credentials: pw-v1'; renderSe();
+  }
+  function renderSe() {
+    const active = `pw-v${seVer}`;
+    $('se-grid').innerHTML = seSlots.map(s => `<button type="button" data-sid="${s.id}" class="slot ${s.drain?'stale':s.state==='busy'?'busy':''}">
+      <div class="kv"><span class="mono" style="font-weight:600">#${s.id}</span><span>${s.drain?'drain':s.state}</span></div>
+      <div class="mono" style="font-size:12px;color:${s.pw!==active?'var(--warn)':'var(--ink)'}">${s.pw}</div></button>`).join('');
+    $('se-grid').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      const s = seSlots.find(x => x.id === Number(b.dataset.sid));
+      if (s.state === 'busy') { s.state = 'idle'; if (s.drain) { s.drain = false; s.pw = `pw-v${seVer}`; $('se-msg').textContent = `#${s.id} returned → evicted & reopened with pw-v${seVer}`; } }
+      else s.state = 'busy';
+      renderSe();
+    }));
+  }
+  $('se-evict').addEventListener('click', () => {
+    seVer++; const next = `pw-v${seVer}`; let cl = 0, dr = 0;
+    seSlots.forEach(s => { if (s.state === 'idle') { s.pw = next; s.drain = false; cl++; } else { s.drain = true; dr++; } });
+    $('se-msg').textContent = `Swapped to ${next}: ${cl} idle recycled now, ${dr} busy drain on return (click busy to return).`; renderSe();
+  });
+  $('se-reset').addEventListener('click', resetSe);
+  resetSe();
+
+  function updateTo() {
+    const vc = +$('to-vc').value, vr = +$('to-vr').value, hc = +$('to-hc').value, sum = vc + vr, ok = sum < hc;
+    $('to-vc-v').textContent = vc + 's'; $('to-vr-v').textContent = vr + 's'; $('to-hc-v').textContent = hc + 's';
+    $('to-sum').textContent = `${sum}s / ${hc}s`;
+    $('to-badge').textContent = ok ? 'OK' : 'Warning logged!';
+    $('to-badge').className = `chip ${ok ? 'c-ok' : 'c-warn'}`;
+    $('to-bar').style.width = `${Math.min(100, sum / hc * 100)}%`;
+    $('to-bar').style.background = ok ? 'var(--ok)' : 'var(--bad)';
+  }
+  ['to-vc','to-vr','to-hc'].forEach(id => $(id).addEventListener('input', updateTo));
+  updateTo();
+
+  /* ==================== PART II: CLASS MAP ==================== */
+  const CLASSES = [
+    { id:'loc', pkg:'autoconfigure', name:'VaultCredentialLocationResolver', label:'LocationResolver', sub:'ConfigData (@Order 0)', kind:'final class', x:20, y:30, w:162, h:56, slices:['all','static','dynamic'],
+      summary:'Intercepts bare vault:/vault:// during spring.config.import and swaps metadata for DatabaseRole before Vault is read.',
+      ifaces:['VaultConfigDataLocationResolver','spring.factories','@Order(0)'], methods:['isResolvable(ctx, loc)','resolveProfileSpecific(ctx, loc, prof)'],
+      why:'Prevents the double-lease bug on dynamic roles by selecting Mode.ROTATE before Spring Vault creates the request.', edgesOut:['role','props'], edgesIn:[] },
+    { id:'role', pkg:'autoconfigure', name:'DatabaseRole', label:'DatabaseRole', sub:'metadata + 3 Conditions', kind:'final class', x:206, y:30, w:160, h:56, slices:['all','static','dynamic'],
+      summary:'Computes Vault path, chooses Mode.ROTATE vs Mode.RENEW, transforms custom keys, and defines Static/Dynamic/StaticRetry Conditions.',
+      ifaces:['SecretBackendMetadataWrapper','LeasingSecretBackendMetadata'], methods:['getPath() / getLeaseMode()','isStatic(override, staticRole)','matches(original)'],
+      why:'Keeps ConfigData resolution and @Conditional bean selection in one single place.', edgesOut:[], edgesIn:[] },
+    { id:'props', pkg:'common', name:'VaultCredentialProperties', label:'CredentialProperties', sub:'vault.credential.*', kind:'record', x:390, y:30, w:160, h:56, slices:['all','static','dynamic','token'],
+      summary:'Immutable Java 21 record tree with @DefaultValue defaults and compact-constructor interval/key validation.',
+      ifaces:['@ConfigurationProperties','Token / Database / StaticRole'], methods:['enabled, token, database','validateInterval(>= 1ms)'],
+      why:'Fails fast on invalid durations or duplicate keys at startup.', edgesOut:[], edgesIn:[] },
+    { id:'autoconf', pkg:'autoconfigure', name:'VaultCredentialAutoConfiguration', label:'AutoConfiguration', sub:'Database + Hikari cfg', kind:'class', x:574, y:30, w:162, h:56, slices:['all','static','dynamic','token'],
+      summary:'Ordered after VaultAutoConfiguration and before DataSourceAutoConfiguration; wires watcher, binding, strategy bean, and Hikari updater.',
+      ifaces:['@AutoConfiguration','DatabaseConfiguration','HikariConfiguration'], methods:['vaultTokenLifecycleWatcher()','vaultDatabaseCredentialBinding()','warnIfVaultSlowerThanPool()'],
+      why:'Ensures Vault beans exist and Hikari validation/wrapping runs before pools open connections.', edgesOut:['watcher','binding','staticRef','dynRot','retryCfg','hikariUpd','props'], edgesIn:[] },
+    { id:'extvault', pkg:'Spring Vault', name:'SessionManager / LeaseContainer', label:'Spring Vault Core', sub:'Session + Leases', kind:'external', x:758, y:30, w:126, h:56, slices:['all','static','dynamic','token'],
+      summary:'Spring Vault\'s existing login/renewal manager and dynamic lease container.',
+      ifaces:['LifecycleAwareSessionManagerSupport','AuthenticationEventMulticaster','SecretLeaseContainer'], methods:['getSessionToken()','setLeaseStrategy()','rotate() / addLeaseListener()'],
+      why:'Starter wraps these hooks cleanly instead of replacing Spring Vault.', edgesOut:[], edgesIn:[] },
+    { id:'watcher', pkg:'token', name:'VaultTokenLifecycleWatcher', label:'TokenLifecycleWatcher', sub:'retainOnIoError + relogin', kind:'final class', x:20, y:154, w:176, h:56, slices:['all','token','dynamic'],
+      summary:'Sets retainOnIoError, logs renewals/failures, runs eager re-login on a daemon thread, and notifies TokenChangeListeners off the login lock.',
+      ifaces:['SmartInitializingSingleton','DisposableBean'], methods:['afterSingletonsInstantiated()','onAuthentication(ev)','onError(ev)','requestLogin()'],
+      why:'Survives transient I/O blips and avoids deadlocking Spring\'s login lock.', edgesOut:['extvault','tokList'], edgesIn:[] },
+    { id:'tokList', pkg:'token', name:'TokenChangeListener', label:'TokenChangeListener', sub:'onTokenChanged(Instant)', kind:'interface', x:224, y:154, w:164, h:56, slices:['all','token','dynamic','ext'],
+      summary:'Functional callback fired only when re-login replaces the Vault token.',
+      ifaces:['@FunctionalInterface','Extension point'], methods:['void onTokenChanged(Instant)'],
+      why:'Passes only Instant loginTime — never raw VaultToken material.', edgesOut:[], edgesIn:[] },
+    { id:'maint', pkg:'database', name:'CredentialMaintenance', label:'CredentialMaintenance', sub:'executor + backoff', kind:'abstract class', x:416, y:154, w:172, h:56, slices:['all','static','dynamic'],
+      summary:'Shared daemon scheduler (vault-database-credentials), revision-checked cancellation, backoff (cap 5m), and sanitizedStackTrace().',
+      ifaces:['abstract class','DisposableBean'], methods:['schedule(delay, action)','cancelPending()','backoff(base, failures)','sanitizedStackTrace(ex)'],
+      why:'Shares timer, shutdown, and secret-redaction logic across both strategies.', edgesOut:['binding'], edgesIn:[] },
+    { id:'retryCfg', pkg:'autoconfigure', name:'HikariRetryConfigurer', label:'HikariRetryConfigurer', sub:'BeanPostProcessor', kind:'final class', x:616, y:154, w:268, h:56, slices:['all','static'],
+      summary:'Finds the single/primary DataSource before startup (!pool.isRunning()), unwraps Spring DelegatingDataSource safely, and installs auth-failure retry.',
+      ifaces:['BeanPostProcessor','Ordered.LOWEST_PRECEDENCE','@Conditional(StaticRetry)'], methods:['postProcessAfterInitialization()','selectsPool()','findPool(ds)'],
+      why:'Wraps DriverDS only before startup and avoids touching non-primary pools.', edgesOut:['hikariUpd','staticRef'], edgesIn:[] },
+    { id:'dynRot', pkg:'database', name:'DatabaseCredentialRotator', label:'DynamicRotator', sub:'extends Maintenance', kind:'final class', x:20, y:278, w:186, h:56, slices:['all','dynamic'],
+      summary:'Tracks the single ROTATE-mode lease. Handles SecretNotFoundEvent, late errors, token changes, and rotate() IllegalStateException fallback.',
+      ifaces:['CredentialMaintenance','InitializingBean','LeaseListener','TokenChangeListener'], methods:['rotateNow(reason)','onTokenChanged(t)','onLeaseEvent(ev)','onLeaseError(ev, ex)'],
+      why:'Handles every real-world Spring Vault lease recovery edge case.', edgesOut:['maint','extvault','binding','tokList'], edgesIn:[] },
+    { id:'staticRef', pkg:'database', name:'StaticCredentialRefresher', label:'StaticRefresher', sub:'extends Maintenance', kind:'final class', x:234, y:278, w:192, h:56, slices:['all','static'],
+      summary:'Schedules static-creds checks via delayAfter(ttl, changed): 5m poll → ttl+2s precision → overdue backoff, plus coalesced 28P01 recovery.',
+      ifaces:['CredentialMaintenance','InitializingBean','LeaseListener'], methods:['afterPropertiesSet()','refreshNow(reason)','refreshAfterAuthFailure(pw)','delayAfter(ttl, changed)'],
+      why:'Covers both 90-day scheduled rotations and unexpected manual rotations.', edgesOut:['maint','binding','extvault'], edgesIn:[] },
+    { id:'binding', pkg:'database', name:'DatabaseCredentialBinding', label:'CredentialBinding', sub:'apply + publish event', kind:'final class', x:454, y:278, w:190, h:56, slices:['all','static','dynamic'],
+      summary:'Holds the exact PropertySource and volatile current pair. Updates pool first, then publishes RotatedEvent inside try/catch.',
+      ifaces:['Single Source of Truth'], methods:['current() / credentials(map)','apply(next, leaseId, ttl, reason)'],
+      why:'Skips no-ops, prevents false events on failed swaps, isolates listener errors.', edgesOut:['updater','creds','rotEv'], edgesIn:[] },
+    { id:'retryDs', pkg:'database', name:'RetryOnAuthFailureDataSource', label:'RetryOnAuthFailureDS', sub:'catches SQLState 28*', kind:'final class', x:672, y:278, w:212, h:56, slices:['all','static'],
+      summary:'Wraps Hikari\'s inner DriverDataSource. Catches SQLState 28* and retries physical login at most once.',
+      ifaces:['extends DelegatingDataSource'], methods:['getConnection(user, pw)','isAuthenticationFailure(ex)'],
+      why:'Never retries SQL statements or transactions — only raw logins.', edgesOut:['staticRef'], edgesIn:[] },
+    { id:'creds', pkg:'database', name:'DatabaseCredentials', label:'DatabaseCredentials', sub:'record [redacted]', kind:'record', x:20, y:392, w:168, h:52, slices:['all','static','dynamic'],
+      summary:'Package-private immutable pair rejecting blanks and redacting toString().',
+      ifaces:['record (package-private)'], methods:['of(user, secret)','toString() -> "[redacted]"'],
+      why:'Prevents blank pairs and accidental password dumps in logs.', edgesOut:[], edgesIn:[] },
+    { id:'rotEv', pkg:'database', name:'DatabaseCredentialsRotatedEvent', label:'RotatedEvent', sub:'record (no password)', kind:'record', x:212, y:392, w:170, h:52, slices:['all','static','dynamic','ext'],
+      summary:'Published after a live pool update succeeds. Contains path, previousUsername, username, leaseId, leaseDuration, reason.',
+      ifaces:['public record','@EventListener hook'], methods:['path, previousUsername, username','leaseId (null for static)'],
+      why:'Decouples observability and audit hooks from starter internals.', edgesOut:[], edgesIn:[] },
+    { id:'updater', pkg:'database', name:'DatabaseCredentialUpdater', label:'CredentialUpdater', sub:'update(user, pw)', kind:'interface', x:406, y:392, w:168, h:52, slices:['all','static','dynamic','ext'],
+      summary:'Target abstraction to apply a username/password pair together.',
+      ifaces:['@FunctionalInterface','Extension point (@Bean)'], methods:['void update(String u, String p)'],
+      why:'Supports multiple DataSources or non-Hikari pools via a single lambda bean.', edgesOut:[], edgesIn:[] },
+    { id:'hikariUpd', pkg:'database', name:'HikariCredentialUpdater', label:'HikariUpdater', sub:'setCredentials + evict', kind:'final class', x:598, y:392, w:158, h:52, slices:['all','static','dynamic'],
+      summary:'Validates JDBC-URL pool, installs RetryOnAuthFailureDS, calls atomic setCredentials(), and invokes softEvictConnections().',
+      ifaces:['implements CredentialUpdater'], methods:['update(u, p) [atomic]','enableAuthFailureRetry()','connectionTimeoutMillis()'],
+      why:'Atomic credential swap with zero dropped in-flight transactions.', edgesOut:['retryDs','updater','hikari'], edgesIn:[] },
+    { id:'hikari', pkg:'HikariCP', name:'HikariDataSource', label:'HikariDataSource', sub:'MXBeans + DriverDS', kind:'external', x:774, y:392, w:110, h:52, slices:['all','static','dynamic'],
+      summary:'Live JDBC connection pool updated via HikariConfigMXBean and HikariPoolMXBean.',
+      ifaces:['HikariConfigMXBean','HikariPoolMXBean'], methods:['setCredentials(Credentials)','softEvictConnections()'],
+      why:'Standard Spring Boot pool; drains busy queries cleanly on return.', edgesOut:[], edgesIn:[] }
+  ];
+  const byId = Object.fromEntries(CLASSES.map(c => [c.id, c]));
+  const EDGES = [];
+  CLASSES.forEach(s => s.edgesOut.forEach(t => { if (byId[t]) { EDGES.push({ from:s.id, to:t }); byId[t].edgesIn.push(s.id); } }));
+  function ep(a, b) {
+    const ax = a.x + a.w/2, ay = a.y + a.h/2, bx = b.x + b.w/2, by = b.y + b.h/2;
+    if (Math.abs(a.y - b.y) < 10) {
+      const ltr = bx > ax, sx = ltr ? a.x + a.w : a.x, ex = ltr ? b.x : b.x + b.w;
+      return Math.abs(ex - sx) > 120 ? `M ${sx} ${ay} Q ${(sx+ex)/2} ${ay + (a.y < 200 ? -24 : 24)} ${ex} ${by}` : `M ${sx} ${ay} L ${ex} ${by}`;
+    }
+    const dn = by > ay, sy = dn ? a.y + a.h : a.y, ey = dn ? b.y : b.y + b.h, my = (sy + ey) / 2;
+    return `M ${ax} ${sy} C ${ax} ${my}, ${bx} ${my}, ${bx} ${ey}`;
+  }
+  let selId = 'staticRef', flt = 'all';
+  function buildArch() {
+    let g = `<defs>
+      <marker id="ma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--mut)"/></marker>
+      <marker id="ma-in" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--warn)"/></marker>
+      <marker id="ma-out" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--ok)"/></marker>
+      <marker id="ma-pri" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--acc)"/></marker>
+    </defs>`;
+    [{y:12,h:90,l:'LAYER 1 · BOOTSTRAP & CONFIGDATA'},{y:136,h:90,l:'LAYER 2 · WATCHERS, BASE & POOL HOOK'},{y:260,h:90,l:'LAYER 3 · STRATEGIES, BINDING & RETRY'},{y:374,h:86,l:'LAYER 4 · TARGETS, RECORDS & EVENTS'}]
+      .forEach(l => g += `<rect x="8" y="${l.y}" width="884" height="${l.h}" rx="12" fill="var(--soft)" stroke="var(--line)" stroke-width="0.6"/><text x="20" y="${l.y+13}" font-size="12" font-weight="600" fill="var(--mut)">${l.l}</text>`);
+    EDGES.forEach((e, i) => g += `<path id="de-${i}" data-f="${e.from}" data-t="${e.to}" class="dep-edge" d="${ep(byId[e.from],byId[e.to])}" marker-end="url(#ma)"/>`);
+    CLASSES.forEach(c => {
+      const k = c.kind === 'external' ? 'ext' : (c.kind === 'interface' || c.kind === 'record') ? 'iface' : '';
+      g += `<g id="cn-${c.id}" class="cls-node ${k}" data-id="${c.id}" tabindex="0" role="button" aria-label="${c.name}"><rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="8"/><text x="${c.x+c.w/2}" y="${c.y+(c.h>54?25:22)}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${c.label}</text><text x="${c.x+c.w/2}" y="${c.y+(c.h>54?43:40)}" text-anchor="middle" font-size="12" fill="var(--mut)">${c.sub}</text></g>`;
+    });
+    $('arch-svg').innerHTML = g;
+    $('arch-svg').querySelectorAll('.cls-node').forEach(el => {
+      const pick = () => { selId = el.dataset.id; updMap(); renIns(); };
+      el.addEventListener('click', pick);
+      el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); } });
+    });
+  }
+  function updMap() {
+    const sel = byId[selId];
+    CLASSES.forEach(c => {
+      const el = $('cn-' + c.id); el.classList.remove('selected','incoming','outgoing','dim');
+      if (c.id === selId) el.classList.add('selected');
+      else if (sel.edgesIn.includes(c.id)) el.classList.add('incoming');
+      else if (sel.edgesOut.includes(c.id)) el.classList.add('outgoing');
+      else if (flt !== 'all' && !c.slices.includes(flt)) el.classList.add('dim');
+    });
+    $('arch-svg').querySelectorAll('.dep-edge').forEach(e => {
+      const f = e.dataset.f, t = e.dataset.t; e.classList.remove('incoming','outgoing','filter-on','dim');
+      if (t === selId) { e.classList.add('incoming'); e.setAttribute('marker-end','url(#ma-in)'); }
+      else if (f === selId) { e.classList.add('outgoing'); e.setAttribute('marker-end','url(#ma-out)'); }
+      else if (flt !== 'all' && byId[f].slices.includes(flt) && byId[t].slices.includes(flt)) { e.classList.add('filter-on'); e.setAttribute('marker-end','url(#ma-pri)'); }
+      else { e.classList.add('dim'); e.setAttribute('marker-end','url(#ma)'); }
+    });
+  }
+  function renIns() {
+    const c = byId[selId];
+    $('ins-pkg').textContent = c.pkg.includes(' ') ? c.pkg : `com.byteoasis.vault.common.${c.pkg === 'common' ? '' : c.pkg}`.replace(/\.$/,'');
+    $('ins-name').textContent = c.name; $('ins-kind').textContent = c.kind;
+    $('ins-summary').textContent = c.summary;
+    $('ins-ifaces').innerHTML = c.ifaces.map(i => `<span class="chip c-mut mono">${i}</span>`).join('');
+    $('ins-methods').innerHTML = c.methods.map(m => `<li>${m}</li>`).join('');
+    $('ins-why').textContent = c.why;
+    const chip = (id, col) => `<button type="button" data-j="${id}" class="mono" style="padding:2px 7px;min-height:0;font-size:12px;color:${col}">${byId[id].label}</button>`;
+    $('ins-in').innerHTML = c.edgesIn.length ? c.edgesIn.map(id => chip(id,'var(--warn)')).join('') : '<span class="tiny">Entry / SPI</span>';
+    $('ins-out').innerHTML = c.edgesOut.length ? c.edgesOut.map(id => chip(id,'var(--ok)')).join('') : '<span class="tiny">Leaf / Sink</span>';
+    $('inspector').querySelectorAll('button[data-j]').forEach(b => b.addEventListener('click', () => { selId = b.dataset.j; updMap(); renIns(); }));
+  }
+  document.querySelectorAll('#design-map button.pill').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('#design-map button.pill').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    flt = btn.dataset.flt; updMap();
+  }));
+  buildArch(); updMap(); renIns();
+
+  /* ==================== PART II: PHASES & CMP ==================== */
+  $('life-grid').innerHTML = [
+    ['1','c-acc','ConfigData','spring.factories','LocationResolver + DatabaseRole','Runs before context exists; sets Mode.ROTATE or keeps Mode.RENEW.'],
+    ['2','c-acc','Auto-Config','AutoConfiguration.imports','VaultCredentialAutoConfiguration','Ordered Vault → Starter → JDBC; selects exactly one strategy.'],
+    ['3','c-warn','Pool Hook','BeanPostProcessor','HikariRetryConfigurer','Wraps DriverDS before pool.isRunning() turns true.'],
+    ['4','c-ok','Binding','@Bean creation','Binding + HikariUpdater','Applies startup pair silently; validates timeouts & Hikari config.'],
+    ['5','c-ok','Strategy Init','InitializingBean','StaticRefresher / DynamicRotator','Fresh startup ttl check or attaches LeaseListener.'],
+    ['6','c-ok','Token Hookup','SmartInitializingSingleton','VaultTokenLifecycleWatcher','Sets retainOnIoError & captures initial token baseline.'],
+    ['7','c-acc','Steady State','Daemon threads','vault-database / vault-token','Scheduled polls, backoff, eager re-login, reactive 28* retry.'],
+    ['8','c-bad','Shutdown','DisposableBean','Maintenance & TokenWatcher','Bumps revision, cancels futures, removes listeners, stops executors.']
+  ].map(([n,c,t,h,w,d]) => `<div class="panel"><div class="between mb1"><span class="chip ${c}">Phase ${n}</span><code class="tiny">${h}</code></div><h4>${t}</h4><div class="tiny mono" style="color:var(--acc);margin-bottom:4px">${w}</div><p class="small" style="margin:0">${d}</p></div>`).join('');
+
+  document.querySelectorAll('#design-cmp button.pill').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('#design-cmp button.pill').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    const sh = btn.dataset.cf === 'shared';
+    $('cmp-static').style.opacity = sh ? '.32' : '1';
+    $('cmp-dynamic').style.opacity = sh ? '.32' : '1';
+  }));
+
+  /* ==================== PART III: LIVE SIMULATOR ==================== */
+  const ROT_PERIOD = 90 * 86400, MAX_CHECK = 300, READ_AFTER = 2, RETRY_INT = 30, MIN_REREAD = 10;
+  let sim = {};
+  function addLog(tag, cls, msg) {
+    sim.logs.unshift({ t: fmtClock(sim.now), tag, cls, msg });
+    if (sim.logs.length > 24) sim.logs.pop();
+    $('sim-log').innerHTML = sim.logs.map(l => `<div class="logitem"><span class="chip ${l.cls}">${l.tag}</span><div><span class="tiny">${l.t}</span> ${l.msg}</div></div>`).join('');
+  }
+  function pushEv(ttl, reason) {
+    sim.events.unshift({ t: fmtClock(sim.now), ttl: fmtDur(ttl), reason });
+    $('sim-events').innerHTML = sim.events.map(e => `<div class="evitem"><div class="between"><strong style="color:var(--acc)">DatabaseCredentialsRotatedEvent</strong><span class="tiny mono">${e.t}</span></div><div class="mono" style="margin:2px 0">user=app_user · leaseId=null · ttl=${e.ttl}</div><div class="tiny">reason: ${e.reason} (password omitted)</div></div>`).join('');
+  }
+  function flash(edgeId, cls, mk, nodes, ncls, pcol) {
+    const svg = $('sim-svg'), e = svg.querySelector('#' + edgeId);
+    if (e) { e.classList.remove('active','ok','alert','warn'); e.classList.add(cls); e.setAttribute('marker-end', `url(#${mk})`); }
+    nodes.forEach(id => { const n = svg.querySelector('#' + id); if (n) { n.classList.remove('active','ok','alert','warn'); n.classList.add(ncls); } });
+    animPkt(svg, $('sim-pkt'), edgeId, pcol, 560);
+    setTimeout(() => {
+      if (e) { e.classList.remove('active','ok','alert','warn'); e.setAttribute('marker-end', 'url(#sa)'); }
+      nodes.forEach(id => { const n = svg.querySelector('#' + id); if (n) n.classList.remove('active','ok','alert','warn'); });
+    }, 900);
+  }
+  function resetSim() {
+    sim = { now:0, paused:false, ver:1, vaultPw:'pw-v1', pgPw:'pw-v1', poolPw:'pw-v1', curPw:'pw-v1', ttl:ROT_PERIOD, nextCheck:MAX_CHECK, mode:'5m poll', ovDelay:null, vaultUp:true, reads:1, lastAuth:-999, coal:0, ok:6, err:0, rec:0, tokGen:1, tokPct:100, tokSt:'valid',
+      conns:[{id:1,pw:'pw-v1',st:'idle'},{id:2,pw:'pw-v1',st:'busy'},{id:3,pw:'pw-v1',st:'idle'},{id:4,pw:'pw-v1',st:'busy'},{id:5,pw:'pw-v1',st:'idle'},{id:6,pw:'pw-v1',st:'idle'}], logs:[], events:[] };
+    addLog('BOOT','c-acc','AutoConfiguration wired StaticRefresher + RetryOnAuthFailureDS');
+    addLog('BOOT','c-ok','Fresh startup read: pw-v1, next check in 5m');
+    $('sim-events').innerHTML = '<div class="evitem tiny" style="font-style:italic">No rotation event yet. Startup calls updater.update() silently.</div>';
+    renderSim();
+  }
+  function rotateVault(reason) {
+    sim.ver++; const next = `pw-v${sim.ver}`; sim.vaultPw = next; sim.pgPw = next; sim.ttl = ROT_PERIOD;
+    flash('se-vt-pg','warn','sa-warn',['sn-vt','sn-pg'],'warn','--warn');
+    addLog('VAULT','c-warn',`Rotated app_user → ${next} (${reason})`);
+    $('sim-bus-status').textContent = `Vault rotated to ${next}; pool still holds ${sim.poolPw}.`;
+  }
+  function readVault(reason) {
+    if (!sim.vaultUp) {
+      sim.nextCheck = RETRY_INT; sim.mode = 'retry 30s';
+      flash('se-st-vt','alert','sa-bad',['sn-st','sn-vt'],'alert','--bad');
+      addLog('ERR','c-bad','vault.read() failed (ResourceAccessException) — retry in 30s');
+      renderSim(); return false;
+    }
+    sim.reads++;
+    flash('se-st-vt','active','sa-acc',['sn-st','sn-vt'],'active','--acc');
+    let changed = false;
+    if (sim.curPw !== sim.vaultPw) {
+      changed = true; sim.poolPw = sim.vaultPw; sim.curPw = sim.vaultPw;
+      sim.conns.forEach(c => { if (c.st === 'idle') { c.pw = sim.poolPw; c.pulse = true; } else c.drain = true; });
+      flash('se-st-app','ok','sa-acc',['sn-st','sn-app'],'ok','--ok');
+      addLog('ROTATE','c-ok',`setCredentials(${sim.poolPw}) + softEvictConnections() (${reason})`);
+      pushEv(sim.ttl, reason);
+      $('sim-bus-status').textContent = `Pool updated atomically to ${sim.poolPw}; busy connections drain safely.`;
+      setTimeout(() => { sim.conns.forEach(c => c.pulse = false); renderPool(); }, 600);
+    } else {
+      addLog('SCHED','c-acc',`Unchanged (${sim.vaultPw}), ttl=${fmtDur(sim.ttl)}`);
+    }
+    if (sim.ttl <= 0) { sim.ovDelay = (changed || sim.ovDelay == null) ? READ_AFTER : Math.min(sim.ovDelay*2, MAX_CHECK); sim.nextCheck = sim.ovDelay; sim.mode = `backoff ${fmtDur(sim.ovDelay)}`; }
+    else if (sim.ttl >= MAX_CHECK) { sim.ovDelay = null; sim.nextCheck = MAX_CHECK; sim.mode = '5m poll'; }
+    else { sim.ovDelay = null; sim.nextCheck = Math.min(sim.ttl + READ_AFTER, MAX_CHECK); sim.mode = `ttl+${READ_AFTER}s`; }
+    renderSim(); return changed;
+  }
+  function openConn(idx = null) {
+    const used = sim.poolPw, p = idx !== null ? `[T${idx}] ` : '';
+    if (used === sim.pgPw) {
+      sim.ok++; flash('se-app-pg','ok','sa-acc',['sn-app','sn-pg'],'ok','--ok');
+      addLog('PG','c-ok',`${p}Authenticated with ${used}`); renderSim(); return;
+    }
+    sim.err++; flash('se-app-pg','alert','sa-bad',['sn-app','sn-pg'],'alert','--bad');
+    addLog('28P01','c-bad',`${p}Rejected ${used} (SQLState 28P01)`);
+    if (sim.curPw !== used) {
+      sim.coal++; sim.ok++; sim.rec++;
+      addLog('RETRY','c-ok',`${p}Coalesced! Reused ${sim.curPw} (0 Vault calls)`); renderSim(); return;
+    }
+    const since = sim.now - sim.lastAuth;
+    if (since < MIN_REREAD) { addLog('RATE','c-warn',`${p}Blocked by minRereadInterval (${Math.ceil(MIN_REREAD-since)}s left)`); renderSim(); return; }
+    sim.lastAuth = sim.now;
+    flash('se-app-st','alert','sa-bad',['sn-app','sn-st'],'warn','--bad');
+    if (readVault('database authentication failed') && sim.curPw === sim.pgPw) {
+      sim.ok++; sim.rec++; addLog('RETRY','c-ok',`${p}Retried physical login ONCE with ${sim.curPw} → OK`);
+    } else addLog('ERR','c-bad',`${p}Retry failed; error propagated`);
+    renderSim();
+  }
+  function renderPool() {
+    $('pool-grid').innerHTML = sim.conns.map(c => `<button type="button" data-cid="${c.id}" class="slot ${c.pw!==sim.pgPw?'stale':c.st==='busy'?'busy':''} ${c.pulse?'pulse':''}">
+      <div class="kv"><span class="mono" style="font-weight:600">#${c.id}</span><span class="tiny">${c.drain?'drain':c.st}</span></div>
+      <div class="mono" style="font-size:12px">${c.pw}</div></button>`).join('');
+    $('pool-grid').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      const c = sim.conns.find(x => x.id === Number(b.dataset.cid));
+      if (c.st === 'busy') { c.st = 'idle'; if (c.drain) { c.drain = false; c.pw = sim.poolPw; c.pulse = true; addLog('POOL','c-ok',`Busy #${c.id} returned → replaced with ${c.pw}`); setTimeout(() => { c.pulse = false; renderPool(); }, 500); } }
+      else c.st = 'busy';
+      renderPool();
+    }));
+  }
+  function renderSim() {
+    $('sim-clock').textContent = fmtClock(sim.now); $('sim-ttl-readout').textContent = fmtDur(sim.ttl); $('sim-check-readout').textContent = `in ${fmtDur(sim.nextCheck)}`;
+    $('pool-pw').textContent = sim.poolPw; $('st-current').textContent = sim.curPw; $('vault-pw').textContent = sim.vaultPw; $('pg-pw').textContent = sim.pgPw;
+    $('vault-reads').textContent = sim.reads; $('st-coalesced').textContent = sim.coal; $('st-overdue').textContent = sim.ovDelay == null ? 'none' : fmtDur(sim.ovDelay);
+    $('pg-ok').textContent = sim.ok; $('pg-err').textContent = sim.err; $('pg-recovered').textContent = sim.rec;
+    $('sn-app-sub').textContent = sim.poolPw; $('sn-st-sub').textContent = sim.mode;
+    $('sn-vt-sub').textContent = `${sim.vaultUp?'UP':'DOWN'} · ${sim.vaultPw}`; $('sn-pg-sub').textContent = `accepts ${sim.pgPw}`;
+    const ok = sim.poolPw === sim.pgPw; $('badge-sync').textContent = ok?'In sync':'Stale pw'; $('badge-sync').className = `chip ${ok?'c-ok':'c-warn'}`;
+    $('badge-mode').textContent = sim.mode;
+    $('badge-vault').textContent = sim.vaultUp?'Reachable':'Offline'; $('badge-vault').className = `chip ${sim.vaultUp?'c-ok':'c-bad'}`;
+    $('act-vault-outage').textContent = sim.vaultUp?'Take Vault Offline':'Restore Vault';
+    const cd = Math.max(0, MIN_REREAD - (sim.now - sim.lastAuth));
+    $('st-cd-lbl').textContent = cd > 0 ? `${Math.ceil(cd)}s` : 'ready'; $('st-cd-bar').style.width = `${cd/MIN_REREAD*100}%`;
+    $('tok-id').textContent = `T${sim.tokGen}`; $('tok-bar').style.width = `${sim.tokPct}%`; $('tok-status').textContent = sim.tokSt;
+    renderPool();
+  }
+  setInterval(() => {
+    if (sim.paused) return;
+    sim.now++; if (sim.ttl > 0) sim.ttl--; if (sim.nextCheck > 0) sim.nextCheck--;
+    if (sim.ttl === 0 && sim.vaultPw === sim.curPw) rotateVault('scheduled 90d rotation');
+    if (sim.nextCheck === 0) readVault('scheduled static password check');
+    sim.tokPct = Math.max(8, sim.tokPct - 0.15);
+    renderSim();
+  }, 1000);
+  $('sim-pause').addEventListener('click', () => { sim.paused = !sim.paused; $('sim-pause').textContent = sim.paused?'Resume Clock':'Pause Clock'; });
+  $('sim-reset').addEventListener('click', resetSim);
+  $('act-jump').addEventListener('click', () => { sim.now = ROT_PERIOD - 310; sim.ttl = 310; sim.nextCheck = 10; sim.mode = '5m poll'; addLog('CLOCK','c-acc','Jumped to T−5m 10s — watch next check switch to ttl+2s!'); renderSim(); });
+  $('act-force-rotate').addEventListener('click', () => { rotateVault('manual force-rotate'); renderSim(); });
+  $('act-new-conn').addEventListener('click', () => openConn());
+  $('act-burst').addEventListener('click', () => { addLog('BURST','c-acc','5 concurrent getConnection() calls...'); [1,2,3,4,5].forEach((i,k) => setTimeout(() => openConn(i), k*130)); });
+  $('act-vault-outage').addEventListener('click', () => { sim.vaultUp = !sim.vaultUp; addLog('VAULT', sim.vaultUp?'c-ok':'c-bad', sim.vaultUp?'Vault restored':'Vault offline; pool stays up on cached credentials'); renderSim(); });
+  $('act-token-io').addEventListener('click', () => { sim.tokSt = 'kept (I/O)'; flash('se-st-vt','warn','sa-warn',['sn-st','sn-vt'],'warn','--warn'); addLog('TOKEN','c-warn',`Renewal I/O error: retainOnIoError kept T${sim.tokGen}`); renderSim(); setTimeout(() => { sim.tokSt = 'valid'; renderSim(); }, 2200); });
+  $('act-token-expire').addEventListener('click', () => {
+    if (!sim.vaultUp) { sim.tokSt = 'relogin fail'; addLog('TOKEN','c-bad','LoginTokenExpiredEvent — re-login failed (Vault offline)'); renderSim(); return; }
+    sim.tokGen++; sim.tokPct = 100; sim.tokSt = 're-logged in'; flash('se-st-vt','ok','sa-acc',['sn-st','sn-vt'],'ok','--ok');
+    addLog('TOKEN','c-ok',`Eager CERT re-login on vault-token-lifecycle → T${sim.tokGen}`); renderSim();
+    setTimeout(() => { sim.tokSt = 'valid'; renderSim(); }, 2200);
+  });
+  resetSim();
+
+  /* ==================== PART III: EVENT TRACER ==================== */
+  const JN = [
+    {id:'jn-loc',x:16,y:20,w:170,h:58,t:'ConfigData Import',s:'vault:// (@Order 0)',e:0},
+    {id:'jn-slc',x:215,y:20,w:168,h:58,t:'SecretLeaseContainer',s:'Spring Vault',e:1},
+    {id:'jn-sm',x:410,y:20,w:162,h:58,t:'SessionManager',s:'CERT auth + renew',e:1},
+    {id:'jn-vt',x:600,y:20,w:164,h:58,t:'Vault / PG',s:'static-creds + 28P01',e:1},
+    {id:'jn-bind',x:16,y:140,w:170,h:58,t:'CredentialBinding',s:'exact PropertySource',e:0},
+    {id:'jn-ref',x:215,y:140,w:168,h:58,t:'StaticRefresher',s:'timer + 10s guard',e:0},
+    {id:'jn-tok',x:410,y:140,w:162,h:58,t:'TokenWatcher',s:'retainOnIoError',e:0},
+    {id:'jn-ret',x:600,y:140,w:164,h:58,t:'RetryDataSource',s:'wraps DriverDS',e:0},
+    {id:'jn-ev',x:16,y:256,w:220,h:54,t:'RotatedEvent',s:'@EventListener (no pw)',e:0},
+    {id:'jn-upd',x:290,y:256,w:210,h:54,t:'HikariCredentialUpdater',s:'setCredentials + evict',e:0},
+    {id:'jn-hk',x:554,y:256,w:210,h:54,t:'HikariDataSource',s:'live JDBC pool',e:1}
+  ];
+  const JE = [
+    {id:'je-loc-bind',d:'M 101 78 L 101 140'},{id:'je-loc-slc',d:'M 186 49 L 215 49'},{id:'je-slc-ref',d:'M 299 78 L 299 140'},
+    {id:'je-sm-tok',d:'M 472 78 L 472 140'},{id:'je-tok-sm',d:'M 510 140 L 510 78'},{id:'je-ref-vt',d:'M 383 156 L 600 64'},
+    {id:'je-vt-ret',d:'M 682 78 L 682 140'},{id:'je-ret-ref',d:'M 600 169 L 383 169'},{id:'je-ref-bind',d:'M 215 169 L 186 169'},
+    {id:'je-bind-upd',d:'M 140 198 L 320 256'},{id:'je-bind-ev',d:'M 101 198 L 101 256'},{id:'je-upd-hk',d:'M 500 283 L 554 283'},{id:'je-hk-ret',d:'M 682 256 L 682 198'}
+  ];
+  const JR = {
+    boot:[
+      {t:'1. ConfigData LocationResolver',n:['jn-loc','jn-slc'],c:'active',e:['je-loc-slc'],p:'je-loc-slc',d:'Intercepts bare vault:/vault:// only; secondary vault://kv/... passes through untouched. Static roles keep Mode.RENEW.',code:'DatabaseRole.isStatic(...) == true\n-> Mode.RENEW'},
+      {t:'2. Pre-start pool wrapper',n:['jn-hk','jn-ret'],c:'active',e:['je-hk-ret'],p:'je-hk-ret',d:'HikariRetryConfigurer wraps DriverDS in RetryOnAuthFailureDS while !pool.isRunning(), without starting the pool early.',code:'pool.setDataSource(\n  new RetryOnAuthFailureDataSource(driver, ref));'},
+      {t:'3. Exact binding & initial swap',n:['jn-loc','jn-bind','jn-upd','jn-hk'],c:'ok',e:['je-loc-bind','je-bind-upd','je-upd-hk'],p:'je-bind-upd',d:'Reads exact Vault PropertySource, applies startup pair silently, and checks Vault timeout < Hikari timeout.',code:'// no RotatedEvent on startup'},
+      {t:'4. Fresh startup ttl read',n:['jn-ref','jn-vt','jn-slc'],c:'active',e:['je-ref-vt','je-slc-ref'],p:'je-ref-vt',d:'Reads static-creds/<role> once more because the ConfigData ttl is as old as startup, then schedules the timer.',code:'refresh("startup check", this::read);\ncontainer.addLeaseListener(this);'},
+      {t:'5. Token watcher armed',n:['jn-sm','jn-tok'],c:'ok',e:['je-sm-tok'],p:'je-sm-tok',d:'Switches SessionManager to retainOnIoError and stores the initial token baseline.',code:'lifecycle.setLeaseStrategy(retainOnIoError());'}
+    ],
+    sched:[
+      {t:'1. Gentle 5m polling',n:['jn-ref'],c:'active',e:[],p:null,d:'For most of the 90 days (ttl >= 5m), checks every 5 minutes instead of setting one fragile 90-day timer.',code:'if (ttl >= 5m) return 5m;'},
+      {t:'2. Precision window',n:['jn-ref','jn-vt'],c:'warn',e:['je-ref-vt'],p:'je-ref-vt',d:'Once ttl < 5m, schedules ttl + readAfterRotation (2s) so the read lands right after Vault rotates.',code:'delay = min(ttl + 2s, 5m);'},
+      {t:'3. New password returned',n:['jn-vt','jn-ref','jn-bind'],c:'active',e:['je-ref-vt','je-ref-bind'],p:'je-ref-bind',d:'Returns fresh password & ~90d ttl; DatabaseCredentialBinding skips if unchanged.',code:'if (previous.equals(next)) return false;'},
+      {t:'4. Atomic swap + soft evict',n:['jn-bind','jn-upd','jn-hk'],c:'ok',e:['je-bind-upd','je-upd-hk'],p:'je-upd-hk',d:'setCredentials() replaces user/password atomically; softEvictConnections() drains busy queries cleanly.',code:'config.setCredentials(Credentials.of(u, p));\npool.softEvictConnections();'},
+      {t:'5. RotatedEvent published',n:['jn-bind','jn-ev'],c:'ok',e:['je-bind-ev'],p:'je-bind-ev',d:'Published strictly after update succeeds, inside try/catch so buggy listeners never break rotation.',code:'new DatabaseCredentialsRotatedEvent(\n  path, prev, next, null, ttl, reason);'}
+    ],
+    forced:[
+      {t:'1. PG rejects stale pw (28P01)',n:['jn-vt','jn-ret'],c:'alert',e:['je-vt-ret'],p:'je-vt-ret',d:'Manual rotation mid-month. RetryOnAuthFailureDS walks the full SQLException chain for SQLState starting with "28".',code:'if (sqlState.startsWith("28"))\n  refreshAfterAuthFailure(pw);'},
+      {t:'2. Coalesce + 10s guard',n:['jn-ret','jn-ref'],c:'warn',e:['je-ret-ref'],p:'je-ret-ref',d:'If another thread already updated current, return it immediately (0 Vault calls). Otherwise enforce minRereadInterval (10s).',code:'if (!current.pw.equals(usedPw)) return current;\nif (since < 10s) return null;'},
+      {t:'3. Immediate Vault re-read',n:['jn-ref','jn-vt'],c:'active',e:['je-ref-vt'],p:'je-ref-vt',d:'Winning thread re-reads static-creds/<role> and resets the schedule.',code:'refreshNow("database auth failed");'},
+      {t:'4. Atomic pool update',n:['jn-bind','jn-upd','jn-hk','jn-ev'],c:'ok',e:['je-ref-bind','je-bind-upd','je-upd-hk','je-bind-ev'],p:'je-upd-hk',d:'Updates HikariCP atomically and publishes RotatedEvent.',code:'updater.update(user, freshPw);'},
+      {t:'5. Single physical login retry',n:['jn-ret','jn-vt'],c:'ok',e:['je-vt-ret'],p:'je-vt-ret',d:'Retries DriverDS.getConnection() ONCE. SQL/transactions are never retried.',code:'return super.getConnection(fresh.u, fresh.p);'}
+    ],
+    token:[
+      {t:'1. Network blip (kept!)',n:['jn-sm','jn-tok'],c:'warn',e:['je-sm-tok'],p:'je-sm-tok',d:'retainOnIoError keeps the token on transient I/O errors and retries at the next renewal.',code:'if (!strategy.shouldDrop(ex)) return;'},
+      {t:'2. Token expired / refused',n:['jn-sm','jn-tok'],c:'alert',e:['je-sm-tok'],p:'je-sm-tok',d:'LoginTokenExpiredEvent triggers eager re-login instead of waiting for the next Vault call.',code:'if (eagerRelogin && !reloginPending) relogin();'},
+      {t:'3. Off-thread CERT login',n:['jn-tok','jn-sm'],c:'active',e:['je-tok-sm'],p:'je-tok-sm',d:'Runs on daemon thread vault-token-lifecycle; CERT auth re-authenticates seamlessly.',code:'manager.getSessionToken();'},
+      {t:'4. Off-lock fan-out',n:['jn-sm','jn-tok','jn-slc','jn-ref'],c:'ok',e:['je-sm-tok','je-slc-ref'],p:'je-slc-ref',d:'Listeners receive Instant loginTime off Spring\'s login lock; StaticRefresher catches secret restarts.',code:'callback.onTokenChanged(loginTime);'}
+    ]
+  };
+  let jSc = 'boot', jIdx = 0, jTimer = 0, jPlay = false;
+  function buildJ() {
+    let g = `<defs>
+      <marker id="ja" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--mut)"/></marker>
+      <marker id="ja-acc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--acc)"/></marker>
+      <marker id="ja-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--ok)"/></marker>
+      <marker id="ja-warn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--warn)"/></marker>
+      <marker id="ja-bad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--bad)"/></marker>
+    </defs>`;
+    JE.forEach(e => g += `<path id="${e.id}" class="edge-p" d="${e.d}" marker-end="url(#ja)"/>`);
+    JN.forEach(n => g += `<g id="${n.id}" class="node-g"><rect class="${n.e?'ext':''}" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="9"/><text x="${n.x+n.w/2}" y="${n.y+24}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${n.t}</text><text x="${n.x+n.w/2}" y="${n.y+42}" text-anchor="middle" font-size="12" fill="var(--mut)">${n.s}</text></g>`);
+    g += `<circle id="j-pkt" class="pkt" r="5.5" cx="0" cy="0" fill="var(--acc)"/>`;
+    $('j-svg').innerHTML = g;
+  }
+  function renJ() {
+    const arr = JR[jSc]; jIdx = Math.max(0, Math.min(arr.length - 1, jIdx)); const st = arr[jIdx];
+    $('j-pills').innerHTML = arr.map((s,i) => `<button type="button" class="pill" data-i="${i}" aria-pressed="${i===jIdx}">Step ${i+1}</button>`).join('');
+    $('j-pills').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { stopJ(); jIdx = +b.dataset.i; renJ(); }));
+    $('j-step-title').textContent = st.t; $('j-step-count').textContent = `${jIdx+1} / ${arr.length}`;
+    $('j-step-desc').textContent = st.d; $('j-step-code').textContent = st.code;
+    const svg = $('j-svg');
+    JN.forEach(n => { const g = svg.querySelector('#'+n.id); g.classList.remove('active','ok','warn','alert'); if (st.n.includes(n.id)) g.classList.add(st.c); });
+    const mk = st.c==='alert'?'ja-bad':st.c==='warn'?'ja-warn':st.c==='ok'?'ja-ok':'ja-acc';
+    const pc = st.c==='alert'?'--bad':st.c==='warn'?'--warn':st.c==='ok'?'--ok':'--acc';
+    JE.forEach(e => { const el = svg.querySelector('#'+e.id); el.classList.remove('active','ok','warn','alert'); if (st.e.includes(e.id)) { el.classList.add(st.c); el.setAttribute('marker-end',`url(#${mk})`); } else el.setAttribute('marker-end','url(#ja)'); });
+    if (st.p) animPkt(svg, $('j-pkt'), st.p, pc, 620); else $('j-pkt').classList.remove('on');
+  }
+  const stopJ = () => { jPlay = false; clearTimeout(jTimer); $('j-play').textContent = 'Auto-Play'; };
+  const loopJ = () => { if (!jPlay) return; if (jIdx >= JR[jSc].length - 1) { stopJ(); return; } jIdx++; renJ(); jTimer = setTimeout(loopJ, 3600); };
+  $('j-back').addEventListener('click', () => { stopJ(); jIdx--; renJ(); });
+  $('j-next').addEventListener('click', () => { stopJ(); jIdx++; renJ(); });
+  $('j-play').addEventListener('click', () => { if (jPlay) { stopJ(); return; } jPlay = true; $('j-play').textContent = 'Pause'; if (jIdx >= JR[jSc].length - 1) { jIdx = 0; renJ(); } jTimer = setTimeout(loopJ, 2500); });
+  document.querySelectorAll('#runtime-journey button[data-sc]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#runtime-journey button[data-sc]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    stopJ(); jSc = b.dataset.sc; jIdx = 0; renJ();
+  }));
+  buildJ(); renJ();
+
+  /* ==================== PART III: TIMING CURVE ==================== */
+  function drawCurve() {
+    const ttl = +$('c-ttl').value, rad = +$('c-rad').value, ov = +$('c-ov').value, max = 300;
+    $('c-ttl-lbl').textContent = ttl === 600 ? '10m+ (90d)' : fmtDur(ttl);
+    $('c-rad-lbl').textContent = rad + 's'; $('c-ov-lbl').textContent = String(ov);
+    let delay, branch, landing, col = 'var(--ok)';
+    if (ttl === 0) { delay = rad; for (let i = 1; i < ov; i++) delay = Math.min(delay*2, max); branch = 'Overdue backoff (ttl == 0)'; landing = `Attempt #${ov} in ${fmtDur(delay)}`; col = 'var(--warn)'; }
+    else if (ttl >= max) { delay = max; branch = 'Steady poll (ttl >= 5m)'; landing = `${fmtDur(ttl-max)} before rotation`; col = 'var(--ink)'; }
+    else { delay = Math.min(ttl + rad, max); const diff = delay - ttl; branch = 'Precision (ttl + readAfterRotation)'; landing = diff >= 0 ? `+${diff}s after rotation` : `${Math.abs(diff)}s before (capped at 5m)`; col = diff >= 0 ? 'var(--ok)' : 'var(--warn)'; }
+    $('c-branch').textContent = branch; $('c-delay').textContent = fmtDur(delay); $('c-landing').textContent = landing; $('c-landing').style.color = col;
+    const W = 740, H = 198, pL = 54, pR = 24, pT = 20, pB = 40;
+    const xOf = t => pL + (t/600)*(W-pL-pR), yOf = d => H - pB - (d/320)*(H-pT-pB);
+    let g = `<rect x="${xOf(0)}" y="${pT}" width="${xOf(300)-xOf(0)}" height="${H-pT-pB}" fill="var(--accb)" opacity=".6"/>`;
+    [0,100,200,300].forEach(d => g += `<line x1="${pL}" y1="${yOf(d)}" x2="${W-pR}" y2="${yOf(d)}" stroke="var(--line)" stroke-width="1"/><text x="${pL-8}" y="${yOf(d)+4}" text-anchor="end" font-size="12" fill="var(--mut)">${d===300?'5m':d+'s'}</text>`);
+    [0,150,300,450,600].forEach(t => g += `<text x="${xOf(t)}" y="${H-14}" text-anchor="middle" font-size="12" fill="var(--mut)">${t===0?'0s':t/60+'m'}${t===600?'+':''}</text>`);
+    g += `<text x="${(xOf(0)+xOf(300))/2}" y="${pT+16}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--acc)">Precision zone (ttl &lt; 5m)</text>`;
+    g += `<text x="${(xOf(300)+xOf(600))/2}" y="${pT+16}" text-anchor="middle" font-size="12" fill="var(--mut)">Steady 5m polling</text>`;
+    let pathD = ''; for (let t = 5; t <= 600; t += 5) { const d = Math.min(t < 300 ? t + rad : 300, 300); pathD += (t===5?'M':'L')+xOf(t).toFixed(1)+' '+yOf(d).toFixed(1)+' '; }
+    g += `<path d="${pathD}" fill="none" stroke="var(--acc)" stroke-width="2.5"/>`;
+    const cx = xOf(ttl), cy = yOf(delay);
+    g += `<line x1="${cx}" y1="${pT}" x2="${cx}" y2="${H-pB}" stroke="var(--ink)" stroke-dasharray="4 3" opacity=".45"/><circle cx="${cx}" cy="${cy}" r="6.5" fill="${ttl===0?'var(--warn)':'var(--acc)'}" stroke="var(--card)" stroke-width="2"/><text x="${Math.min(W-pR-4,Math.max(pL+4,cx))}" y="${Math.max(pT+32,cy-12)}" text-anchor="${cx>580?'end':cx<120?'start':'middle'}" font-size="12" font-weight="600" fill="var(--ink)">next: ${fmtDur(delay)}</text>`;
+    $('c-svg').innerHTML = g;
+  }
+  ['c-ttl','c-rad','c-ov'].forEach(id => $(id).addEventListener('input', drawCurve));
+  drawCurve();
+
+  /* ==================== PART III: 8 DECISIONS ==================== */
+  const DECS = [
+    ['1. Rewrite Mode.ROTATE in ConfigData','Dynamic','c-acc','Registering ROTATE after startup creates a second orphaned RENEW lease.','VaultCredentialLocationResolver (@Order 0) switches the role before Vault is read.','mode = !isStatic(...) && rotateOnLeaseExpiry ? Mode.ROTATE : Mode.RENEW;','Exactly one lease in SecretLeaseContainer.'],
+    ['2. Wrap Hikari via BeanPostProcessor','Static','c-ok','Hikari forbids setDataSource() after the pool starts.','HikariRetryConfigurer runs at LOWEST_PRECEDENCE while !pool.isRunning().','if (!pool.isRunning()) updater.enableAuthFailureRetry(...);','Transparent 28P01 retry without early pool init.'],
+    ['3. Shared Binding + Updater core','Core','c-ok','Duplicating pool swaps & events across static/dynamic invites drift.','Both strategies write through DatabaseCredentialBinding.apply().','if (prev.equals(next)) return false; updater.update(...); publishEvent(...);','Custom updaters work for both modes automatically.'],
+    ['4. Off-lock token listener fan-out','Token','c-warn','AfterLoginEvent fires inside SessionManager\'s login lock.','Dispatch notifyListeners(Instant.now()) to vault-token-lifecycle daemon thread.','executor.execute(() -> notifyListeners(loginTime));','Zero lock deadlocks; no raw VaultToken exposed.'],
+    ['5. Monotonic revision timer guard','Core','c-acc','cancel(false) cannot stop a task already waiting on synchronized(this).','Increment revision on cancelPending() and check revision == expected.','if (revision == expected) { pending = null; action.run(); }','Cancelled tasks can never clobber newer schedules.'],
+    ['6. Two-layer 28P01 herd guard','Static','c-ok','50 concurrent auth failures would hammer Vault simultaneously.','Coalesce if current already changed; enforce minRereadInterval (10s) separately.','if (!current.pw.equals(usedPw)) return current;\nif (since < 10s) return null;','1 thread calls Vault; 49 reuse the fresh pair.'],
+    ['7. Message-free stack traces','Security','c-bad','Exception messages can accidentally embed passwords or URLs.','Log class names only; sanitizedStackTrace() strips all messages in the chain.','trace.append(cause.getClass().getName()); // frames only','Actionable traces with zero secret leakage.'],
+    ['8. Isolate @EventListener bugs','Core','c-warn','A throwing consumer listener after setCredentials() looks like a rotation failure.','Wrap publisher.publishEvent() in try/catch(RuntimeException).','try { publisher.publishEvent(ev); } catch (RuntimeException ex) { log.error(...); }','Bad listener never triggers extra pool swaps or Vault reads.']
+  ];
+  $('dec-list').innerHTML = DECS.map(([t,tag,c,p,d,code,pay]) => `<details class="dec"><summary><span>${t}</span><span class="chip ${c}">${tag}</span></summary><div class="body"><div><strong style="color:var(--bad)">Problem:</strong> <span class="small">${p}</span></div><div><strong style="color:var(--acc)">Design:</strong> <span class="small" style="color:var(--ink)">${d}</span></div><pre>${code}</pre><div><strong style="color:var(--ok)">Payoff:</strong> <span class="small">${pay}</span></div></div></details>`).join('');
+  let allOpen = false;
+  $('dec-toggle-all').addEventListener('click', () => { allOpen = !allOpen; $('dec-toggle-all').textContent = allOpen?'Collapse All':'Expand All'; document.querySelectorAll('#dec-list details').forEach(el => el.open = allOpen); });
+})();
+</script>
+</body>
+</html>
