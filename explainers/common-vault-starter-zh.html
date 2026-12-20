@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>common-vault-starter：前置知识、代码设计与交互式模拟器</title>
+<meta name="claude:search" content="com.byteoasis:common-vault-starter（Spring Boot 4.2，Java 21）完整中文交互式演示指南：Spring Boot 自动装配与 @Conditional 模拟器、7 阶段 Bean 生命周期步进器与小测、HikariCP/DelegatingDataSource/SQLState 28P01 原理、可点击 4 层类依赖图、线程与锁模型、静态与动态角色策略对比、90 天静态角色实时模拟器、动画事件追踪器、delayAfter() 调度曲线及 8 个核心设计决策。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#faf9f5,#262624);
+  --card:light-dark(#ffffff,#30302e);
+  --soft:light-dark(#f0eee6,#1f1e1d);
+  --ink:light-dark(#141413,#f5f4ee);
+  --mut:light-dark(#5e5d59,#b7b5a9);
+  --line:light-dark(rgba(20,20,19,.12),rgba(245,244,238,.14));
+  --line2:light-dark(rgba(20,20,19,.28),rgba(245,244,238,.32));
+  --acc:light-dark(#185fa5,#85b7eb);
+  --accb:light-dark(#e7f0fb,#172a40);
+  --ok:light-dark(#3b6d11,#97c459);
+  --okb:light-dark(#eaf3de,#1a3309);
+  --warn:light-dark(#854f0b,#ef9f27);
+  --warnb:light-dark(#faeeda,#3f2606);
+  --bad:light-dark(#a32d2d,#f09595);
+  --badb:light-dark(#fcebeb,#4c1717);
+  --pu:light-dark(#534ab7,#afa9ec);
+  --pub:light-dark(#eeedfe,#26215c);
+  --te:light-dark(#0f6e56,#5dcaa5);
+  --teb:light-dark(#e1f5ee,#08352c);
+  --serif:"Source Serif 4",Georgia,"Songti SC","PingFang SC",serif;
+  --sans:Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.68 var(--sans);overflow-x:clip}
+a{color:var(--acc)}
+h1,h2,h3{font-family:var(--serif);font-weight:500;line-height:1.22;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,4.6vw,42px);margin:8px 0 12px}
+h2{font-size:clamp(22px,3vw,28px);margin-bottom:8px}
+h3{font-size:18px;margin:18px 0 6px}
+h4{font-size:14.5px;font-weight:600;margin:0 0 6px}
+p{margin:0 0 10px;max-width:74ch}
+code,.mono{font-family:var(--mono);font-size:13px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--soft);border:0.5px solid var(--line);border-radius:8px;padding:11px 13px;margin:0;font:12.5px/1.5 var(--mono);overflow-x:auto;white-space:pre-wrap}
+.lead{color:var(--mut);font-size:16.5px;max-width:66ch}
+.small{font-size:13px;color:var(--mut)}
+.tiny{font-size:12px;color:var(--mut)}
+.num{font-variant-numeric:tabular-nums}
+.part-tag{display:inline-block;font:600 12px/1 var(--sans);letter-spacing:.04em;color:var(--acc);background:var(--accb);padding:5px 10px;border-radius:999px;margin-bottom:10px}
+nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:0.5px solid var(--line)}
+nav .navin{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:1160px;margin:0 auto;padding:8px 16px}
+nav .scroll{display:flex;gap:4px;overflow-x:auto;white-space:nowrap;flex:1;min-width:0}
+nav a{flex:none;color:var(--mut);text-decoration:none;font-size:13px;font-weight:500;padding:6px 10px;border-radius:8px}
+nav a:hover{background:var(--soft);color:var(--ink)}
+.langsw{flex:none;display:inline-flex;border:0.5px solid var(--line2);border-radius:999px;padding:2px;background:var(--soft)}
+.langsw a{padding:4px 10px;font-size:12px;font-weight:600;border-radius:999px;line-height:1.3;color:var(--mut)}
+.langsw a:hover{background:transparent;color:var(--ink)}
+.langsw a.on{background:var(--ink);color:var(--bg)}
+main{max-width:1160px;margin:0 auto;padding:0 18px 88px}
+header{padding:42px 0 24px}
+section{padding:48px 0 12px;border-top:0.5px solid var(--line)}
+.card{background:var(--card);border:0.5px solid var(--line);border-radius:12px;padding:16px}
+.panel{background:var(--soft);border:0.5px solid var(--line);border-radius:10px;padding:13px 14px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.g5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.split-map{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:14px;align-items:start}
+.split-lc{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px}
+.split-j{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.between{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.mt1{margin-top:8px}.mt2{margin-top:14px}.mt3{margin-top:20px}.mb1{margin-bottom:8px}.mb2{margin-bottom:14px}
+.chip{display:inline-flex;align-items:center;font-size:12px;font-weight:500;padding:2px 9px;border-radius:999px;line-height:1.5;white-space:nowrap}
+.c-ok{background:var(--okb);color:var(--ok)}
+.c-warn{background:var(--warnb);color:var(--warn)}
+.c-bad{background:var(--badb);color:var(--bad)}
+.c-acc{background:var(--accb);color:var(--acc)}
+.c-pu{background:var(--pub);color:var(--pu)}
+.c-te{background:var(--teb);color:var(--te)}
+.c-mut{background:var(--soft);color:var(--mut);border:0.5px solid var(--line)}
+button{font:500 13px var(--sans);color:var(--ink);background:var(--card);border:0.5px solid var(--line2);border-radius:8px;padding:7px 12px;min-height:36px;cursor:pointer;transition:background .15s,border-color .15s}
+button:hover{background:var(--soft)}
+button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:var(--card);border-color:var(--acc)}
+button.pri:hover{opacity:.9;background:var(--acc)}
+button.pill{border-radius:999px;padding:6px 12px;min-height:34px}
+button.pill[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.warn-b{border-color:var(--warn);color:var(--warn)}
+button.bad-b{border-color:var(--bad);color:var(--bad)}
+button.acc-b{border-color:var(--acc);color:var(--acc)}
+input[type=range]{width:100%;accent-color:var(--acc);cursor:pointer}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--acc);cursor:pointer}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:0.5px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--mut);font-size:12.5px}
+.kv{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:2px 0}
+.bar{height:8px;border-radius:999px;background:var(--soft);border:0.5px solid var(--line);overflow:hidden}
+.bar > div{height:100%;transition:width .25s ease}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:18px 0 8px}
+.fig{background:var(--card);border:0.5px solid var(--line);border-radius:10px;padding:12px 14px}
+.fig b{display:block;font:500 21px var(--serif);line-height:1.2}
+.fig span{font-size:12.5px;color:var(--mut)}
+.arc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 0}
+.arc a{display:block;text-decoration:none;color:var(--ink);background:var(--card);border:0.5px solid var(--line);border-radius:10px;padding:12px 14px;transition:border-color .15s}
+.arc a:hover{border-color:var(--acc)}
+.arc b{display:block;font-size:13.5px;margin:4px 0 2px}
+.arc span{font-size:12.5px;color:var(--mut)}
+svg.fig-svg{width:100%;height:auto;display:block}
+.cls-node{cursor:pointer;transition:opacity .2s}
+.cls-node rect{fill:var(--card);stroke:var(--line2);stroke-width:1.4;transition:fill .2s,stroke .2s,stroke-width .2s}
+.cls-node.iface rect{stroke-dasharray:5 3}
+.cls-node.ext rect{stroke-dasharray:3 3;fill:var(--soft);stroke:var(--mut)}
+.cls-node.selected rect{fill:var(--accb);stroke:var(--acc);stroke-width:2.4}
+.cls-node.incoming rect{fill:var(--warnb);stroke:var(--warn);stroke-width:2}
+.cls-node.outgoing rect{fill:var(--okb);stroke:var(--ok);stroke-width:2}
+.cls-node.dim{opacity:.22}
+.dep-edge{fill:none;stroke:var(--mut);stroke-width:1.35;opacity:.38;transition:stroke .2s,opacity .2s}
+.dep-edge.dim{opacity:.09}
+.dep-edge.incoming{stroke:var(--warn);stroke-width:2.2;opacity:1;stroke-dasharray:6 4;animation:dash .9s linear infinite}
+.dep-edge.outgoing{stroke:var(--ok);stroke-width:2.2;opacity:1;stroke-dasharray:6 4;animation:dash .9s linear infinite}
+.dep-edge.filter-on{stroke:var(--acc);stroke-width:2;opacity:.92}
+.edge-p{fill:none;stroke:var(--mut);stroke-width:1.7;opacity:.36;transition:stroke .2s,opacity .2s}
+.edge-p.active{stroke:var(--acc);stroke-width:2.5;opacity:1;stroke-dasharray:7 5;animation:dash .85s linear infinite}
+.edge-p.ok{stroke:var(--ok);stroke-width:2.5;opacity:1;stroke-dasharray:7 5;animation:dash .85s linear infinite}
+.edge-p.alert{stroke:var(--bad);stroke-width:2.5;opacity:1;stroke-dasharray:7 5;animation:dash .85s linear infinite}
+.edge-p.warn{stroke:var(--warn);stroke-width:2.5;opacity:1;stroke-dasharray:7 5;animation:dash .85s linear infinite}
+.node-g rect{fill:var(--card);stroke:var(--line2);stroke-width:1.5;transition:fill .2s,stroke .2s}
+.node-g rect.ext{stroke-dasharray:6 4;stroke:var(--mut)}
+.node-g.active rect{fill:var(--accb);stroke:var(--acc);stroke-width:2.3}
+.node-g.ok rect{fill:var(--okb);stroke:var(--ok);stroke-width:2.3}
+.node-g.warn rect{fill:var(--warnb);stroke:var(--warn);stroke-width:2.3}
+.node-g.alert rect{fill:var(--badb);stroke:var(--bad);stroke-width:2.3}
+.pkt{opacity:0;transition:opacity .15s}.pkt.on{opacity:1}
+@keyframes dash{to{stroke-dashoffset:-24}}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pgrid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.slot{border:1px solid var(--line2);background:var(--soft);border-radius:8px;padding:6px 8px;text-align:left;min-height:0;width:100%}
+.slot.busy{background:var(--accb);border-color:var(--acc)}
+.slot.stale{background:var(--warnb);border-color:var(--warn)}
+.slot.pulse{animation:pop .4s ease}
+@keyframes pop{0%{transform:scale(.94)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
+.logbox{max-height:240px;overflow-y:auto;font:12px/1.45 var(--mono);display:flex;flex-direction:column;gap:6px}
+.logitem{display:flex;gap:8px;align-items:flex-start;padding-bottom:6px;border-bottom:0.5px solid var(--line)}
+.logitem:last-child{border-bottom:0;padding-bottom:0}
+.evitem{background:var(--soft);border:0.5px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px}
+details.dec{background:var(--card);border:0.5px solid var(--line);border-radius:10px;padding:12px 14px}
+details.dec summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-weight:600;font-size:14px}
+details.dec summary::-webkit-details-marker{display:none}
+details.dec .body{margin-top:10px;padding-top:10px;border-top:0.5px solid var(--line);font-size:13px;display:flex;flex-direction:column;gap:8px}
+.callout{background:var(--soft);border-left:3px solid var(--acc);border-radius:0 8px 8px 0;padding:11px 14px;font-size:14px;margin:14px 0}
+@media(max-width:960px){
+  .split-map,.split-lc,.split-j{grid-template-columns:minmax(0,1fr)}
+  .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g5{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:640px){
+  nav{position:static}
+  .g2,.g3,.g4,.g5,.arc{grid-template-columns:minmax(0,1fr)}
+  .pgrid4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stack thead{display:none}
+  .stack tr{display:grid;padding:10px 0;border-bottom:0.5px solid var(--line)}
+  .stack td{border:0;padding:2px 0}
+  .stack td::before{content:attr(data-l) "：";color:var(--mut);font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<nav aria-label="章节导航">
+  <div class="navin">
+    <div class="scroll">
+      <a href="#top">总览</a>
+      <a href="#prereq-auto">1. 自动装配</a>
+      <a href="#prereq-life">2. Bean 生命周期</a>
+      <a href="#prereq-jdbc">3. HikariCP 与 Java 21</a>
+      <a href="#design-map">4. 类与依赖图</a>
+      <a href="#design-threads">5. 线程与阶段</a>
+      <a href="#design-cmp">6. 静态 vs 动态</a>
+      <a href="#runtime-sim">7. 实时模拟器</a>
+      <a href="#runtime-journey">8. 事件追踪</a>
+      <a href="#runtime-curve">9. 调度与决策</a>
+    </div>
+    <div class="langsw" role="group" aria-label="语言切换">
+      <a href="common-vault-starter.html" lang="en" onclick="if(location.hash){this.href='common-vault-starter.html'+location.hash;}">EN</a>
+      <a href="common-vault-starter-zh.html" class="on" aria-current="page" lang="zh-Hans">中文</a>
+    </div>
+  </div>
+</nav>
+
+<main>
+<header id="top">
+  <p class="tiny">交互式演示指南 · 2026年12月20日 · 源码：<a href="https://github.com/byte-oasis/common-vault-starter">common-vault-starter</a> · 姊妹篇：<a href="vault-deployment-flow.html">Two clocks, one certificate</a></p>
+  <h1>看懂 <span class="mono" style="font-size:.82em">common-vault-starter</span>：从 Spring 基础到线上无感轮换</h1>
+  <p class="lead">一页讲清 <code>com.byteoasis:common-vault-starter</code> 的完整运作机制——先补齐它依赖的 Spring Boot 与 HikariCP 前置知识，再拆解全部 14 个 Java 类型与线程协作，最后通过 90 天静态角色实时模拟器亲手体验。</p>
+
+  <div class="figs">
+    <div class="fig"><b>14 个类型 · 2 个 SPI</b><span>轻薄封装，不魔改 Spring Vault</span></div>
+    <div class="fig"><b>Boot 4.2 · Java 21</b><span>Spring Cloud 2026.0 · Vault 1.20 · PG 17</span></div>
+    <div class="fig"><b>静态 + 动态</b><span>共享同一套绑定核心，两套策略</span></div>
+    <div class="fig"><b>90 天 · CERT 认证</b><span><code>ttl + 2s</code> 精准刷新 + <code>28P01</code> 自愈</span></div>
+  </div>
+
+  <div class="arc">
+    <a href="#prereq-auto"><span class="chip c-warn">第一部分 · 基础知识</span><b>Spring 与 HikariCP 回顾</b><span>ConfigData、<code>@Conditional</code>、7 阶段 Bean 生命周期、<code>DriverDataSource</code>、SQLState <code>28*</code> 与 Java 21</span></a>
+    <a href="#design-map"><span class="chip c-acc">第二部分 · 代码设计</span><b>架构分层与线程协作</b><span>可点击 4 层类依赖图、4 条运行线程与锁边界、静态与动态策略对比</span></a>
+    <a href="#runtime-sim"><span class="chip c-ok">第三部分 · 现场演示</span><b>模拟器与关键决策</b><span>90 天实时时钟、强制轮换并发冲击、动画事件追踪、<code>delayAfter()</code> 曲线与 8 个设计决策</span></a>
+  </div>
+</header>
+
+<!-- ================================================================== -->
+<!-- 第一部分：前置知识                                                 -->
+<!-- ================================================================== -->
+<section id="prereq-auto">
+  <span class="part-tag">第一部分 · 前置知识回顾</span>
+  <h2>1. Spring Boot 自动装配与 <code>@Conditional</code></h2>
+  <p><code>SpringApplication.run()</code> 期间有两个完全不同的 SPI 文件在不同阶段执行。把它们搞混，是写 Vault Starter 时最容易踩坑的原因。</p>
+
+  <div class="g5 mt2">
+    <div class="panel">
+      <span class="chip c-warn mb1">阶段 1 · 上下文前</span>
+      <h4 class="mono">spring.factories</h4>
+      <p class="small">在任何 Bean 创建前加载 <code>ConfigDataLocationResolver</code>，通过 <code>Binder</code> 解析 <code>vault://</code>。</p>
+    </div>
+    <div class="panel">
+      <span class="chip c-warn mb1">阶段 2 · 环境属性</span>
+      <h4 class="mono">PropertySource</h4>
+      <p class="small">每个导入都会向 <code>ConfigurableEnvironment</code> 注册具名属性源。精确查找可避免误读兜底配置。</p>
+    </div>
+    <div class="panel">
+      <span class="chip c-acc mb1">阶段 3 · 自动发现</span>
+      <h4 class="mono">AutoConfiguration.imports</h4>
+      <p class="small">Boot 3+/4.x 的自动配置清单（取代旧版 <code>spring.factories</code> 中的 <code>EnableAutoConfiguration</code>）。</p>
+    </div>
+    <div class="panel">
+      <span class="chip c-acc mb1">阶段 4 · 装配顺序</span>
+      <h4 class="mono">after / beforeName</h4>
+      <p class="small">控制自动配置之间的先后顺序，无需硬依赖可选类：<code>Vault → Starter → JDBC</code>。</p>
+    </div>
+    <div class="panel">
+      <span class="chip c-ok mb1">阶段 5 · 条件过滤</span>
+      <h4 class="mono">@Conditional*</h4>
+      <p class="small">条件不满足时自动跳过配置类或 Bean，让同一份 Starter 可安全接入不同应用。</p>
+    </div>
+  </div>
+
+  <div class="card mt2">
+    <div class="between mb1">
+      <div>
+        <h4>交互式 <code>@Conditional</code> 模拟器</h4>
+        <p class="small" style="margin:0">切换下方配置与类路径开关，实时查看 <code>VaultCredentialAutoConfiguration</code> 最终会注册哪些 Bean。</p>
+      </div>
+    </div>
+    <div class="split-lc mt1">
+      <div class="panel" style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+        <label class="between" style="cursor:pointer"><span class="mono">spring.cloud.vault.enabled</span><input id="cond-vault" type="checkbox" checked></label>
+        <label class="between" style="cursor:pointer"><span class="mono">spring.cloud.vault.database.enabled</span><input id="cond-db" type="checkbox" checked></label>
+        <label class="between" style="cursor:pointer"><span class="mono">spring.cloud.vault.database.static-role</span><input id="cond-static" type="checkbox" checked></label>
+        <label class="between" style="cursor:pointer"><span class="mono">static-role.retry-on-auth-failure</span><input id="cond-retry" type="checkbox" checked></label>
+        <label class="between" style="cursor:pointer"><span class="mono">session.lifecycle.enabled</span><input id="cond-sess" type="checkbox" checked></label>
+        <label class="between" style="cursor:pointer"><span>类路径存在 HikariCP</span><input id="cond-hikari" type="checkbox" checked></label>
+        <label class="between" style="cursor:pointer"><span>业务自定义了 <code>DatabaseCredentialUpdater</code></span><input id="cond-custom" type="checkbox"></label>
+      </div>
+      <div id="cond-output" class="g2" style="align-content:start"></div>
+    </div>
+  </div>
+
+  <div class="g3 mt2">
+    <div class="card">
+      <h4>为什么用 <code>Binder</code> 而不是 <code>@Value</code>？</h4>
+      <p class="small" style="margin:0">执行 <code>ConfigDataLocationResolver</code> 时 Bean 容器还不存在。<code>context.getBinder()</code> 可直接从已加载配置源中完成松散绑定（如 <code>static-role</code> / <code>staticRole</code>）。</p>
+    </div>
+    <div class="card">
+      <h4>精确查找 <code>PropertySource</code></h4>
+      <p class="small" style="margin:0"><code>env.getProperty("spring.datasource.username")</code> 可能误读环境变量或本地 YAML；<code>getPropertySources().get(role.getName())</code> 确保只读取该 Vault 角色的返回结果。</p>
+    </div>
+    <div class="card">
+      <h4><code>ObjectProvider&lt;T&gt;</code></h4>
+      <p class="small" style="margin:0">支持延迟解析、可选获取（<code>getIfAvailable()</code>）与有序集合（<code>orderedStream()</code>），避免因可选 Bean 缺失导致启动失败。</p>
+    </div>
+  </div>
+</section>
+
+<section id="prereq-life">
+  <h2>2. 关键的 7 个 Spring Bean 生命周期阶段</h2>
+  <p>点击每个阶段，查看此时哪些能力已就绪、有哪些常见陷阱，以及 <code>common-vault-starter</code> 具体在哪个类里使用了它。</p>
+
+  <div class="card mt2">
+    <div class="between mb1">
+      <div id="lc-steps" class="row"></div>
+      <div class="row">
+        <button id="lc-prev" type="button">上一步</button>
+        <button id="lc-next" type="button" class="pri">下一步</button>
+      </div>
+    </div>
+    <div class="split-lc mt1">
+      <div class="panel">
+        <div class="between mb1">
+          <h3 id="lc-title" style="margin:0"></h3>
+          <span id="lc-badge" class="chip c-acc mono"></span>
+        </div>
+        <p id="lc-what" style="font-size:14px"></p>
+        <div class="g2 mt1">
+          <div class="card" style="padding:10px 12px">
+            <div class="tiny" style="color:var(--ok);font-weight:600;margin-bottom:3px">可以放心假设</div>
+            <p id="lc-safe" class="small" style="margin:0"></p>
+          </div>
+          <div class="card" style="padding:10px 12px">
+            <div class="tiny" style="color:var(--bad);font-weight:600;margin-bottom:3px">常见陷阱</div>
+            <p id="lc-trap" class="small" style="margin:0"></p>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="tiny" style="font-weight:600;margin-bottom:4px">在 <code>common-vault-starter</code> 中的用法</div>
+        <div id="lc-class" class="mono" style="font-weight:600;color:var(--acc);margin-bottom:6px"></div>
+        <p id="lc-use" class="small"></p>
+        <pre id="lc-code"></pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="g3 mt2" id="lc-quiz"></div>
+</section>
+
+<section id="prereq-jdbc">
+  <h2>3. JDBC 包装层、HikariCP、SQLState 与 Java 21</h2>
+  <p>最常见的误解：<code>RetryOnAuthFailureDataSource</code> 并<strong>没有</strong>包裹你的 Repository 或 SQL 查询——它位于 HikariCP <em>内部</em>，只包裹底层的物理登录动作。</p>
+
+  <div class="card mt2 scroll">
+    <svg class="fig-svg" viewBox="0 0 820 120" style="min-width:650px" role="img" aria-label="从 JdbcTemplate 到 HikariDataSource 再到 RetryOnAuthFailureDataSource 与 DriverDataSource 的嵌套层级图">
+      <defs>
+        <marker id="ja2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--mut)"/></marker>
+      </defs>
+      <rect x="10" y="26" width="128" height="68" rx="8" fill="var(--soft)" stroke="var(--line2)" stroke-width="1.3"/>
+      <text x="74" y="54" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">JdbcTemplate</text>
+      <text x="74" y="74" text-anchor="middle" font-size="12" fill="var(--mut)">SQL / 事务</text>
+      <line x1="138" y1="60" x2="164" y2="60" stroke="var(--mut)" stroke-width="1.5" marker-end="url(#ja2)"/>
+      <rect x="166" y="26" width="138" height="68" rx="8" fill="var(--soft)" stroke="var(--line2)" stroke-width="1.3" stroke-dasharray="5 3"/>
+      <text x="235" y="54" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">DelegatingDS</text>
+      <text x="235" y="74" text-anchor="middle" font-size="12" fill="var(--mut)">可选 Spring 包装</text>
+      <line x1="304" y1="60" x2="330" y2="60" stroke="var(--mut)" stroke-width="1.5" marker-end="url(#ja2)"/>
+      <rect x="332" y="18" width="160" height="84" rx="10" fill="var(--accb)" stroke="var(--acc)" stroke-width="2"/>
+      <text x="412" y="47" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">HikariDataSource</text>
+      <text x="412" y="67" text-anchor="middle" font-size="12" fill="var(--acc)">连接池 + MXBean</text>
+      <text x="412" y="86" text-anchor="middle" font-size="12" fill="var(--mut)">setCredentials()</text>
+      <line x1="492" y1="60" x2="518" y2="60" stroke="var(--mut)" stroke-width="1.5" marker-end="url(#ja2)"/>
+      <rect x="520" y="18" width="150" height="84" rx="10" fill="var(--okb)" stroke="var(--ok)" stroke-width="2"/>
+      <text x="595" y="47" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">RetryOnAuthDS</text>
+      <text x="595" y="67" text-anchor="middle" font-size="12" fill="var(--ok)">仅重试 1 次登录</text>
+      <text x="595" y="86" text-anchor="middle" font-size="12" fill="var(--mut)">SQLState 28*</text>
+      <line x1="670" y1="60" x2="696" y2="60" stroke="var(--mut)" stroke-width="1.5" marker-end="url(#ja2)"/>
+      <rect x="698" y="26" width="112" height="68" rx="8" fill="var(--soft)" stroke="var(--line2)" stroke-width="1.3"/>
+      <text x="754" y="54" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">DriverDS</text>
+      <text x="754" y="74" text-anchor="middle" font-size="12" fill="var(--mut)">→ PG 登录</text>
+    </svg>
+    <p class="small" style="margin:8px 0 0">由于进入 <code>DriverDataSource.getConnection(user, pw)</code> 时还没有开始执行任何 SQL 或事务，对认证失败做一次重试完全无副作用、绝不会重复写入。</p>
+  </div>
+
+  <div class="g2 mt2">
+    <div class="card">
+      <div class="between mb1">
+        <h4 style="margin:0">体验 <code>softEvictConnections()</code></h4>
+        <div class="row">
+          <button id="se-evict" type="button" class="pri">替换并软驱逐</button>
+          <button id="se-reset" type="button">重置</button>
+        </div>
+      </div>
+      <p class="small">点击连接槽切换 <strong>busy / idle</strong>，再点击替换密码：空闲连接立刻重建，在途连接执行完查询归还时再关闭。</p>
+      <div id="se-grid" class="pgrid4 mt1"></div>
+      <p id="se-msg" class="tiny mono mt1" style="margin-bottom:0">当前连接池密码：pw-v1</p>
+    </div>
+
+    <div class="card">
+      <div class="between mb1">
+        <h4 style="margin:0">超时预算计算器</h4>
+        <span id="to-badge" class="chip c-ok">正常</span>
+      </div>
+      <p class="small"><code>28P01</code> 触发的重读跑在 Hikari 借连接线程上。必须确保 Vault 超时总和严格小于 Hikari 等待超时。</p>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px">
+        <label><div class="kv"><span class="mono">vault.connection-timeout</span><span id="to-vc-v" class="mono num">5s</span></div><input id="to-vc" type="range" min="1" max="20" value="5"></label>
+        <label><div class="kv"><span class="mono">vault.read-timeout</span><span id="to-vr-v" class="mono num">15s</span></div><input id="to-vr" type="range" min="1" max="30" value="15"></label>
+        <label><div class="kv"><span class="mono">hikari.connection-timeout</span><span id="to-hc-v" class="mono num">30s</span></div><input id="to-hc" type="range" min="5" max="60" value="30"></label>
+      </div>
+      <div class="kv mt1"><span class="tiny">Vault 最坏耗时 / Hikari 上限</span><span id="to-sum" class="mono num" style="font-weight:600">20s / 30s</span></div>
+      <div class="bar"><div id="to-bar" style="width:66%;background:var(--ok)"></div></div>
+    </div>
+  </div>
+
+  <div class="g2 mt2">
+    <div class="card">
+      <h4>SQLState <code>28xxx</code> 与原子 <code>setCredentials()</code></h4>
+      <p class="small" style="margin:0">PostgreSQL 密码错误时返回 <code>28P01</code>。<code>RetryOnAuthFailureDataSource</code> 会遍历整条 <code>SQLException</code> 异常链（cause 与 nextException）。而 <code>HikariConfigMXBean.setCredentials(Credentials.of(u, p))</code> 可一次原子替换用户名和密码，消除分两次 setter 导致的错配窗口。</p>
+    </div>
+    <div class="card">
+      <h4>用到的 Java 21 与并发惯用法</h4>
+      <p class="small" style="margin:0">不可变 <code>record</code> 与脱敏 <code>toString()</code> · <code>volatile</code>（可见性）vs <code>synchronized</code>（原子性）· <code>Thread.ofPlatform().daemon()</code> · <code>setRemoveOnCancelPolicy(true)</code> + 单调递增 <code>revision</code> · <code>addSuppressed()</code> 保留双异常 · JSpecify <code>@Nullable</code>。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================================================================== -->
+<!-- 第二部分：代码设计                                                 -->
+<!-- ================================================================== -->
+<section id="design-map">
+  <span class="part-tag">第二部分 · 代码设计</span>
+  <h2>4. 交互式 4 层类与依赖图</h2>
+  <p>点击任意方框查看其职责、关键方法、设计理由与动态入边/出边；使用切片按钮可在演示时聚焦某一条路径。</p>
+
+  <div class="card mt2 between">
+    <div class="row" role="group" aria-label="子系统筛选">
+      <span class="tiny" style="font-weight:600;margin-right:4px">切片：</span>
+      <button type="button" class="pill" data-flt="all" aria-pressed="true">全部</button>
+      <button type="button" class="pill" data-flt="static" aria-pressed="false">静态角色</button>
+      <button type="button" class="pill" data-flt="dynamic" aria-pressed="false">动态角色</button>
+      <button type="button" class="pill" data-flt="token" aria-pressed="false">Token 生命周期</button>
+      <button type="button" class="pill" data-flt="ext" aria-pressed="false">扩展点</button>
+    </div>
+    <div class="row tiny">
+      <span><strong style="color:var(--warn)">■</strong> 入边（谁调用/装配它）</span>
+      <span><strong style="color:var(--ok)">■</strong> 出边（它依赖/发出什么）</span>
+    </div>
+  </div>
+
+  <div class="split-map mt2">
+    <div class="card scroll">
+      <div class="between tiny mb1">
+        <span>点击任意方框查看详情 · 实线 = 类 · 虚线 = 接口/record · 点线 = 外部框架</span>
+      </div>
+      <svg id="arch-svg" class="fig-svg" viewBox="0 0 900 470" style="min-width:740px" role="img" aria-label="common-vault-starter 四层交互式类依赖图"></svg>
+    </div>
+    <aside id="inspector" class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div class="between" style="border-bottom:0.5px solid var(--line);padding-bottom:8px">
+        <div>
+          <div id="ins-pkg" class="tiny mono"></div>
+          <h3 id="ins-name" class="mono" style="margin:0;font-size:15.5px;font-weight:600;overflow-wrap:anywhere"></h3>
+        </div>
+        <span id="ins-kind" class="chip c-acc"></span>
+      </div>
+      <p id="ins-summary" style="font-size:13.5px;margin:0"></p>
+      <div>
+        <div class="tiny" style="font-weight:600;margin-bottom:4px">继承 / 实现 / 钩子</div>
+        <div id="ins-ifaces" class="row"></div>
+      </div>
+      <div>
+        <div class="tiny" style="font-weight:600;margin-bottom:4px">关键方法与字段</div>
+        <ul id="ins-methods" class="mono" style="margin:0;padding:10px 12px 10px 24px;background:var(--soft);border-radius:8px;font-size:12px;line-height:1.6"></ul>
+      </div>
+      <div>
+        <div class="tiny" style="font-weight:600;margin-bottom:4px">为什么这样设计</div>
+        <p id="ins-why" class="small" style="margin:0;border-left:3px solid var(--acc);background:var(--soft);padding:8px 10px;border-radius:0 6px 6px 0"></p>
+      </div>
+      <div class="g2">
+        <div class="panel" style="padding:8px 10px">
+          <div class="tiny" style="color:var(--warn);font-weight:600;margin-bottom:4px">入边</div>
+          <div id="ins-in" class="row"></div>
+        </div>
+        <div class="panel" style="padding:8px 10px">
+          <div class="tiny" style="color:var(--ok);font-weight:600;margin-bottom:4px">出边</div>
+          <div id="ins-out" class="row"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<section id="design-threads">
+  <h2>5. 启动到关闭的 8 个阶段与并发线程模型</h2>
+  <p>每个类都挂在最早且安全的 Spring 生命周期钩子上；运行时由 4 条线程协作，绝不在 Spring Vault 内部登录锁内执行监听器回调。</p>
+
+  <div id="life-grid" class="g4 mt2"></div>
+
+  <div class="g2 mt2">
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">1. 调用方 / Hikari 借连接线程</h4><span class="chip c-warn mono">28P01</span></div>
+      <p class="small">执行 <code>RetryOnAuthFailureDataSource.getConnection()</code>，进入 <code>synchronized refreshAfterAuthFailure()</code>——合并并发请求并校验 <code>minRereadInterval (10s)</code>。</p>
+    </div>
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">2. SessionManager 线程</h4><span class="chip c-bad mono">持有登录锁！</span></div>
+      <p class="small">在 Spring 的登录锁<em>内部</em>派发 <code>AfterLoginEvent</code>。<code>VaultTokenLifecycleWatcher</code> 只记录 <code>Instant.now()</code> 并立即异步投递给自己的线程池，彻底避免死锁。</p>
+    </div>
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">3. <code>vault-token-lifecycle</code></h4><span class="chip c-acc mono">守护 · 单线程</span></div>
+      <p class="small">执行主动重登录 <code>manager.getSessionToken()</code>（由 <code>reloginPending</code> 去重），并顺序通知 <code>TokenChangeListener.onTokenChanged(Instant)</code>。</p>
+    </div>
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">4. <code>vault-database-credentials</code></h4><span class="chip c-ok mono">守护 · 调度(1)</span></div>
+      <p class="small">归属 <code>CredentialMaintenance</code>。任务拿锁后校验 <code>revision == expected</code>，确保已取消的旧任务绝不会覆盖新调度。</p>
+    </div>
+  </div>
+</section>
+
+<section id="design-cmp">
+  <h2>6. 一套共享核心，两种策略：静态 vs 动态</h2>
+  <p><code>DatabaseRole.Static</code> 与 <code>DatabaseRole.Dynamic</code> 严格二选一注册策略 Bean。两者都继承 <code>CredentialMaintenance</code>，并通过 <code>DatabaseCredentialBinding</code> 写入连接池。</p>
+
+  <div class="row mt1 mb2">
+    <button type="button" class="pill" data-cf="all" aria-pressed="true">并排对比</button>
+    <button type="button" class="pill" data-cf="shared" aria-pressed="false">高亮共享核心</button>
+  </div>
+
+  <div class="g3">
+    <div id="cmp-static" class="card" style="border-color:var(--acc);transition:opacity .2s">
+      <div class="between mb1"><span class="chip c-acc">静态角色</span><code class="tiny">static-creds/</code></div>
+      <h4 class="mono">StaticCredentialRefresher</h4>
+      <ul class="small" style="margin:6px 0 0;padding-left:18px;line-height:1.68">
+        <li>ConfigData 阶段保持 <code>Mode.RENEW</code></li>
+        <li>按 <code>ttl + 2s</code> 精准轮询（上限 <code>5m</code>），过期退避</li>
+        <li>启用 <code>RetryOnAuthFailureDataSource</code> 兜底 <code>28*</code></li>
+        <li>同时监听 <code>SecretLeaseCreatedEvent</code> 捕获重启读取</li>
+      </ul>
+    </div>
+    <div class="card" style="border:1.5px solid var(--ok);background:var(--okb)">
+      <div style="text-align:center;margin-bottom:8px"><span class="chip c-ok">共享核心（完全复用）</span></div>
+      <div style="display:flex;flex-direction:column;gap:6px;text-align:center" class="mono">
+        <div style="background:var(--card);border:0.5px solid var(--line);border-radius:6px;padding:6px;font-size:12.5px;font-weight:500">CredentialMaintenance</div>
+        <div style="background:var(--card);border:0.5px solid var(--line);border-radius:6px;padding:6px;font-size:12.5px;font-weight:500">DatabaseCredentialBinding</div>
+        <div style="background:var(--card);border:0.5px solid var(--line);border-radius:6px;padding:6px;font-size:12.5px;font-weight:500">HikariCredentialUpdater</div>
+        <div style="background:var(--card);border:0.5px solid var(--line);border-radius:6px;padding:6px;font-size:12.5px;font-weight:500">DatabaseCredentialsRotatedEvent</div>
+        <div style="background:var(--card);border:0.5px solid var(--line);border-radius:6px;padding:6px;font-size:12.5px;font-weight:500">VaultTokenLifecycleWatcher</div>
+      </div>
+    </div>
+    <div id="cmp-dynamic" class="card" style="transition:opacity .2s">
+      <div class="between mb1"><span class="chip c-mut">动态角色</span><code class="tiny">creds/</code></div>
+      <h4 class="mono">DatabaseCredentialRotator</h4>
+      <ul class="small" style="margin:6px 0 0;padding-left:18px;line-height:1.68">
+        <li>ConfigData 阶段即切换为 <code>Mode.ROTATE</code></li>
+        <li>在 <code>SecretLeaseContainer</code> 中仅保留一条租约</li>
+        <li>处理 <code>SecretNotFoundEvent</code> 与过期租约滞后报错</li>
+        <li>Token 更换且 <code>lastRead &lt; loginTime</code> 时主动轮换</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="scroll mt2">
+    <table class="stack">
+      <thead><tr><th>对比维度</th><th>静态角色</th><th>动态角色</th></tr></thead>
+      <tbody>
+        <tr><td data-l="对比维度">数据库用户名</td><td data-l="静态角色">固定用户，只轮换密码</td><td data-l="动态角色">每次轮换生成全新临时 <code>v-...</code> 用户</td></tr>
+        <tr><td data-l="对比维度">事件 <code>leaseId</code></td><td data-l="静态角色"><code>null</code></td><td data-l="动态角色"><code>database/creds/&lt;role&gt;/&lt;id&gt;</code></td></tr>
+        <tr><td data-l="对比维度">Token 替换后</td><td data-l="静态角色">静态密码不受影响；捕获秘钥重启事件</td><td data-l="动态角色">将租约迁移到新 Token 下</td></tr>
+        <tr><td data-l="对比维度"><code>28P01</code> 被动重试</td><td data-l="静态角色">有（<code>RetryOnAuthFailureDataSource</code>）</td><td data-l="动态角色">无（靠 <code>max_ttl</code> 前主动轮换预防）</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ================================================================== -->
+<!-- 第三部分：实时演示                                                 -->
+<!-- ================================================================== -->
+<section id="runtime-sim">
+  <span class="part-tag">第三部分 · 实时运行与现场演示</span>
+  <h2>7. 静态角色 90 天实时模拟器</h2>
+  <p>演示时可以直接触发各种线上场景：点击<strong>跳至 T−5m 10s</strong> 观看精准调度，点击<strong>Vault 强制轮换</strong> + <strong>5× 并发冲击</strong> 演示合并请求，或模拟 Vault 断网与 Token 网络抖动/过期。</p>
+
+  <div class="card mt2">
+    <div class="between mb1">
+      <div class="row" style="font-size:13px">
+        <span>时钟 <strong id="sim-clock" class="mono num" style="background:var(--soft);padding:2px 8px;border-radius:6px">Day 0 · 00:00:00</strong></span>
+        <span>距下次轮换 <strong id="sim-ttl-readout" class="mono num" style="color:var(--acc)">90d 00h 00m 00s</strong></span>
+        <span>下次检查 <strong id="sim-check-readout" class="mono num">5m 00s 后</strong></span>
+      </div>
+      <div class="row">
+        <button id="sim-pause" type="button">暂停时钟</button>
+        <button id="sim-reset" type="button">重置</button>
+      </div>
+    </div>
+    <div class="row" style="padding-top:10px;border-top:0.5px solid var(--line)">
+      <button id="act-jump" type="button" class="pri">跳至 T−5m 10s</button>
+      <button id="act-force-rotate" type="button" class="warn-b">Vault 强制轮换</button>
+      <button id="act-new-conn" type="button" class="acc-b">新建 DB 连接</button>
+      <button id="act-burst" type="button">5× 并发冲击（惊群测试）</button>
+      <button id="act-vault-outage" type="button" class="bad-b">断开 Vault</button>
+      <button id="act-token-io" type="button">Token 续期网络抖动</button>
+      <button id="act-token-expire" type="button">使 Vault Token 过期</button>
+    </div>
+  </div>
+
+  <div class="card scroll mt2">
+    <div class="between tiny mb1">
+      <strong style="color:var(--ink)">实时消息流</strong>
+      <span id="sim-bus-status">稳态：每 5 分钟轮询一次 static-creds/app-static</span>
+    </div>
+    <svg id="sim-svg" class="fig-svg" viewBox="0 0 820 136" style="min-width:620px" role="img" aria-label="HikariCP、common-vault-starter、Vault 与 PostgreSQL 之间的实时消息流图">
+      <defs>
+        <marker id="sa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--mut)"/></marker>
+        <marker id="sa-acc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--acc)"/></marker>
+        <marker id="sa-bad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--bad)"/></marker>
+        <marker id="sa-warn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--warn)"/></marker>
+      </defs>
+      <path id="se-app-pg" class="edge-p" d="M 185 42 C 310 6, 510 6, 635 42" marker-end="url(#sa)"/>
+      <text x="410" y="19" text-anchor="middle" font-size="12" fill="var(--mut)">getConnection(user, pw) · 密码过期返回 28P01</text>
+      <path id="se-app-st" class="edge-p" d="M 185 88 L 245 88" marker-end="url(#sa)"/>
+      <text x="215" y="106" text-anchor="middle" font-size="12" fill="var(--mut)">28P01</text>
+      <path id="se-st-app" class="edge-p" d="M 245 64 L 185 64" marker-end="url(#sa)"/>
+      <text x="215" y="57" text-anchor="middle" font-size="12" fill="var(--mut)">替换</text>
+      <path id="se-st-vt" class="edge-p" d="M 415 76 L 475 76" marker-end="url(#sa)"/>
+      <text x="445" y="68" text-anchor="middle" font-size="12" fill="var(--mut)">读取/登录</text>
+      <path id="se-vt-pg" class="edge-p" d="M 605 76 L 635 76" marker-end="url(#sa)"/>
+      <text x="620" y="106" text-anchor="middle" font-size="12" fill="var(--mut)">ALTER ROLE</text>
+      <g id="sn-app" class="node-g"><rect class="ext" x="15" y="42" width="170" height="66" rx="10"/><text x="100" y="68" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">HikariCP 连接池</text><text id="sn-app-sub" x="100" y="88" text-anchor="middle" font-size="12" font-family="var(--mono)" fill="var(--mut)">pw-v1</text></g>
+      <g id="sn-st" class="node-g"><rect x="245" y="42" width="170" height="66" rx="10"/><text x="330" y="68" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">Vault Starter</text><text id="sn-st-sub" x="330" y="88" text-anchor="middle" font-size="12" font-family="var(--mono)" fill="var(--mut)">5m 轮询</text></g>
+      <g id="sn-vt" class="node-g"><rect class="ext" x="475" y="42" width="130" height="66" rx="10"/><text x="540" y="68" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">Vault</text><text id="sn-vt-sub" x="540" y="88" text-anchor="middle" font-size="12" font-family="var(--mono)" fill="var(--mut)">在线 · pw-v1</text></g>
+      <g id="sn-pg" class="node-g"><rect class="ext" x="635" y="42" width="170" height="66" rx="10"/><text x="720" y="68" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">PostgreSQL</text><text id="sn-pg-sub" x="720" y="88" text-anchor="middle" font-size="12" font-family="var(--mono)" fill="var(--mut)">接受 pw-v1</text></g>
+      <circle id="sim-pkt" class="pkt" r="5.5" cx="0" cy="0" fill="var(--acc)"/>
+    </svg>
+  </div>
+
+  <div class="g4 mt2">
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">HikariCP 连接池</h4><span id="badge-sync" class="chip c-ok">已同步</span></div>
+      <div class="kv"><span class="tiny">连接池密码</span><span id="pool-pw" class="mono" style="color:var(--acc);font-weight:600">pw-v1</span></div>
+      <div class="tiny mt1 mb1">6 条连接（点击切换 busy/idle）</div>
+      <div id="pool-grid" class="pgrid"></div>
+    </div>
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">Starter 状态</h4><span id="badge-mode" class="chip c-acc">5m 轮询</span></div>
+      <div class="kv"><span class="tiny">current（脱敏）</span><span id="st-current" class="mono">pw-v1</span></div>
+      <div class="kv"><span class="tiny">overdueDelay</span><span id="st-overdue" class="mono">无</span></div>
+      <div class="kv"><span class="tiny">合并节省 Vault 调用</span><span id="st-coalesced" class="mono num" style="color:var(--ok);font-weight:600">0</span></div>
+      <div class="kv mt1"><span class="tiny">最小重读间隔 (10s)</span><span id="st-cd-lbl" class="mono num" style="color:var(--ok)">就绪</span></div>
+      <div class="bar"><div id="st-cd-bar" style="width:0%;background:var(--warn)"></div></div>
+      <div class="kv mt1"><span class="tiny">Token (<span id="tok-id" class="mono">T1</span>)</span><span id="tok-status" class="mono" style="color:var(--ok)">有效</span></div>
+      <div class="bar"><div id="tok-bar" style="width:100%;background:var(--acc)"></div></div>
+    </div>
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">HashiCorp Vault</h4><span id="badge-vault" class="chip c-ok">可达</span></div>
+      <div class="kv"><span class="tiny">当前密码</span><span id="vault-pw" class="mono" style="color:var(--acc);font-weight:600">pw-v1</span></div>
+      <div class="kv"><span class="tiny">轮换周期</span><span class="mono num">90 天</span></div>
+      <div class="kv"><span class="tiny">收到读取次数</span><span id="vault-reads" class="mono num" style="font-weight:600">1</span></div>
+      <div class="kv"><span class="tiny">认证方式</span><span class="mono">CERT (mTLS)</span></div>
+    </div>
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">PostgreSQL</h4><span class="chip c-mut">PG 17</span></div>
+      <div class="kv"><span class="tiny">当前接受密码</span><span id="pg-pw" class="mono" style="color:var(--acc);font-weight:600">pw-v1</span></div>
+      <div class="kv"><span class="tiny">登录成功</span><span id="pg-ok" class="mono num" style="color:var(--ok);font-weight:600">6</span></div>
+      <div class="kv"><span class="tiny">拒绝 (28P01)</span><span id="pg-err" class="mono num" style="color:var(--bad);font-weight:600">0</span></div>
+      <div class="kv"><span class="tiny">重试恢复</span><span id="pg-recovered" class="mono num" style="color:var(--acc);font-weight:600">0</span></div>
+    </div>
+  </div>
+
+  <div class="g2 mt2">
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0">脱敏运行日志</h4><span class="tiny">绝不打印任何密码</span></div>
+      <div id="sim-log" class="logbox"></div>
+    </div>
+    <div class="card">
+      <div class="between mb1"><h4 style="margin:0"><code>DatabaseCredentialsRotatedEvent</code> 事件流</h4><span class="tiny">仅在 <code>setCredentials()</code> 成功后发布</span></div>
+      <div id="sim-events" class="logbox" style="font-family:var(--sans)"></div>
+    </div>
+  </div>
+</section>
+
+<section id="runtime-journey">
+  <h2>8. 静态角色分步事件追踪器</h2>
+  <p>逐帧播放 4 个核心场景，结合动画数据包与关键代码片段，轻松把内部流转讲清楚。</p>
+
+  <div class="card mt2">
+    <div class="between mb2">
+      <div class="row" role="group" aria-label="演示场景">
+        <button type="button" class="pill" data-sc="boot" aria-pressed="true">启动装配</button>
+        <button type="button" class="pill" data-sc="sched" aria-pressed="false">定时轮换（90 天）</button>
+        <button type="button" class="pill" data-sc="forced" aria-pressed="false">强制轮换（28P01）</button>
+        <button type="button" class="pill" data-sc="token" aria-pressed="false">Token 抖动与重登录</button>
+      </div>
+      <div class="row">
+        <button id="j-back" type="button">上一步</button>
+        <button id="j-next" type="button" class="pri">下一步</button>
+        <button id="j-play" type="button" class="acc-b">自动播放</button>
+      </div>
+    </div>
+    <div id="j-pills" class="row mb1"></div>
+    <div class="panel scroll">
+      <svg id="j-svg" class="fig-svg" viewBox="0 0 780 334" style="min-width:650px" role="img" aria-label="静态角色核心流程分步架构追踪图"></svg>
+    </div>
+    <div class="split-j mt2">
+      <div class="panel">
+        <div class="between mb1"><strong id="j-step-title"></strong><span id="j-step-count" class="tiny mono num"></span></div>
+        <p id="j-step-desc" style="font-size:14px;margin:0;color:var(--mut)"></p>
+      </div>
+      <div class="panel">
+        <div class="tiny" style="font-weight:600;margin-bottom:4px">关键代码</div>
+        <pre id="j-step-code"></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="runtime-curve">
+  <h2>9. 调度曲线、生产护栏与 8 个核心设计决策</h2>
+  <p>拖动 <code>ttl</code> 从 10m+（代表 90 天）滑到 <code>0s</code>（超期未轮换），观察 <code>StaticCredentialRefresher.delayAfter(ttl, changed)</code> 如何从平稳轮询切换到精准落点，再进入指数退避。</p>
+
+  <div class="card mt2">
+    <div class="g3">
+      <label class="small"><div class="kv"><span>Vault 返回的 <code>ttl</code></span><span id="c-ttl-lbl" class="mono num" style="color:var(--acc);font-weight:600">3m 00s</span></div><input id="c-ttl" type="range" min="0" max="600" value="180"></label>
+      <label class="small"><div class="kv"><span><code>read-after-rotation</code></span><span id="c-rad-lbl" class="mono num">2s</span></div><input id="c-rad" type="range" min="1" max="15" value="2"></label>
+      <label class="small"><div class="kv"><span>连续 <code>ttl=0</code> 次数</span><span id="c-ov-lbl" class="mono num">1</span></div><input id="c-ov" type="range" min="1" max="9" value="1"></label>
+    </div>
+    <div class="g3 mt2">
+      <div class="panel"><div class="tiny">命中分支</div><div id="c-branch" style="font-weight:600;font-size:13.5px;color:var(--acc)"></div></div>
+      <div class="panel"><div class="tiny">下次检查等待时长</div><div id="c-delay" class="mono num" style="font-weight:600;font-size:19px"></div></div>
+      <div class="panel"><div class="tiny">相对轮换时刻落点</div><div id="c-landing" style="font-weight:600;font-size:13.5px"></div></div>
+    </div>
+    <div class="panel scroll mt2">
+      <svg id="c-svg" class="fig-svg" viewBox="0 0 740 198" style="min-width:560px" role="img" aria-label="StaticCredentialRefresher.delayAfter() 调度曲线图"></svg>
+    </div>
+  </div>
+
+  <div class="between mt3 mb1">
+    <h3 style="margin:0">演讲中值得重点强调的 8 个设计决策</h3>
+    <button id="dec-toggle-all" type="button">全部展开</button>
+  </div>
+  <div id="dec-list" class="g2"></div>
+
+  <div class="callout mt3">
+    <strong>可以坦诚说明的已知边界：</strong>默认只托管主 <code>DataSource</code>（多数据源请自定义 <code>DatabaseCredentialUpdater</code> Bean）；<code>HikariRetryConfigurer</code> 仅解包 Spring 的 <code>DelegatingDataSource</code>；仅裸形式 <code>vault:</code>/<code>vault://</code> 携带数据库角色；客户端 TLS 证书库（<code>client.p12</code>）仍在启动时加载一次——请将证书有效期与 VM/应用重启周期对齐。
+  </div>
+</section>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fmtDur = sec => {
+    sec = Math.max(0, Math.floor(sec));
+    const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    if (d > 0) return `${d}d ${String(h).padStart(2,'0')}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`;
+    if (h > 0) return `${h}h ${String(m).padStart(2,'0')}m ${String(s).padStart(2,'0')}s`;
+    if (m > 0) return `${m}m ${String(s).padStart(2,'0')}s`;
+    return `${s}s`;
+  };
+  const fmtClock = sec => {
+    const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), s = Math.floor(sec % 60);
+    return `Day ${d} · ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  };
+  function animPkt(svg, pkt, pathId, colorVar, ms = 560) {
+    const p = svg.querySelector('#' + pathId);
+    if (!p || reduced || typeof p.getTotalLength !== 'function') { pkt.classList.remove('on'); return; }
+    const len = p.getTotalLength(), t0 = performance.now();
+    pkt.setAttribute('fill', `var(${colorVar})`);
+    pkt.classList.add('on');
+    const step = now => {
+      const q = Math.min(1, (now - t0) / ms), pt = p.getPointAtLength(len * q);
+      pkt.setAttribute('cx', pt.x.toFixed(1)); pkt.setAttribute('cy', pt.y.toFixed(1));
+      if (q < 1) requestAnimationFrame(step); else pkt.classList.remove('on');
+    };
+    requestAnimationFrame(step);
+  }
+
+  /* ==================== 第一部分：条件模拟器 ==================== */
+  function evalConditions() {
+    const vault = $('cond-vault').checked, db = $('cond-db').checked, isStatic = $('cond-static').checked,
+      retry = $('cond-retry').checked, sess = $('cond-sess').checked, hikari = $('cond-hikari').checked, custom = $('cond-custom').checked;
+    const beans = [
+      { n: 'VaultTokenLifecycleWatcher', on: vault && sess, why: !vault ? 'Vault 已禁用' : !sess ? 'session.lifecycle 已禁用' : '匹配 Vault 与会话生命周期' },
+      { n: 'DatabaseCredentialBinding', on: vault && db && (hikari || custom), fail: vault && db && !hikari && !custom, why: !vault || !db ? 'Vault 或数据库已禁用' : (!hikari && !custom) ? '抛异常：需要 HikariCP 或自定义 updater' : '绑定精确 Vault PropertySource' },
+      { n: 'StaticCredentialRefresher', on: vault && db && isStatic, why: !vault || !db ? '已禁用' : isStatic ? '@Conditional(Static) 命中' : '跳过（动态角色）' },
+      { n: 'DatabaseCredentialRotator', on: vault && db && !isStatic, why: !vault || !db ? '已禁用' : !isStatic ? '@Conditional(Dynamic) 命中' : '跳过（静态角色）' },
+      { n: 'HikariCredentialUpdater', on: vault && db && hikari && !custom, why: custom ? '自动退让（@ConditionalOnMissingBean）' : !hikari ? '无 HikariCP' : !vault || !db ? '已禁用' : '默认连接池更新器' },
+      { n: 'HikariRetryConfigurer', on: vault && db && hikari && !custom && isStatic && retry, why: custom ? '跳过（自定义 updater）' : !isStatic ? '跳过（动态角色）' : !retry ? 'retry-on-auth-failure=false' : !hikari ? '无 HikariCP' : !vault || !db ? '已禁用' : '包裹 DriverDS 处理 28*' }
+    ];
+    $('cond-output').innerHTML = beans.map(b => `<div class="panel" style="padding:10px 12px;border-color:${b.fail?'var(--bad)':b.on?'var(--ok)':'var(--line)'}">
+      <div class="between" style="gap:6px"><code style="font-size:12px;font-weight:500">${b.n}</code><span class="chip ${b.fail?'c-bad':b.on?'c-ok':'c-mut'}">${b.fail?'失败':b.on?'注册':'跳过'}</span></div>
+      <div class="tiny mt1">${b.why}</div></div>`).join('');
+  }
+  ['cond-vault','cond-db','cond-static','cond-retry','cond-sess','cond-hikari','cond-custom'].forEach(id => $(id).addEventListener('change', evalConditions));
+  evalConditions();
+
+  /* ==================== 第一部分：生命周期步进器 ==================== */
+  const LC = [
+    { b: '阶段 1', l: 'ConfigData', t: 'ConfigData（上下文之前）', w: '在 BeanFactory 解析 @Bean 之前执行。Spring Boot 从 META-INF/spring.factories 加载 ConfigDataLocationResolver。', s: 'context.getBinder()、改写 VaultConfigLocation 元数据。', tr: '此时没有 Bean，也不能用 @Value / @Autowired。', c: 'VaultCredentialLocationResolver', u: '在 Spring Cloud Vault 读取角色之前，为动态角色设置 Mode.ROTATE，为静态角色保留 Mode.RENEW。', code: 'resolveProfileSpecific(ctx, loc, profiles)' },
+    { b: '阶段 2', l: '构造/@Bean', t: '构造方法 / @Bean 工厂方法', w: 'Spring 实例化 Bean，并传入必需的构造函数或方法参数。', s: '参数校验、将初始启动凭据应用到已注入组件。', tr: '避免在此启动全局监听器，以防其他 Bean 尚未就绪。', c: 'DatabaseCredentialBinding', u: '立刻将启动密码应用到 HikariCP，且不发布 RotatedEvent。', code: 'updater.update(init.user(), init.pw());\ncurrent = init;' },
+    { b: '阶段 3', l: 'PostProcessor', t: 'BeanPostProcessor', w: '围绕每个 Bean 的初始化执行，用于检查或包裹其他自动配置创建的 Bean。', s: '调整尚未启动的 DataSource。', tr: '过早注入其他 Bean 可能导致提前初始化，破坏后处理链。', c: 'HikariRetryConfigurer', u: '在 Ordered.LOWEST_PRECEDENCE 解包 DelegatingDataSource，在 !pool.isRunning() 时包裹 DriverDS。', code: 'postProcessAfterInitialization(bean, name)' },
+    { b: '阶段 4', l: 'InitBean', t: 'InitializingBean', w: '单个 Bean 所有依赖与属性注入完成后立刻触发。', s: '启动本 Bean 的定时器，或向已注入协作者注册监听器。', tr: '其它无关单例 Bean 此时可能还没完成初始化。', c: 'StaticRefresher / DynamicRotator', u: 'StaticRefresher 重新拉取一次最新 ttl 并启动定时器；DynamicRotator 注册 LeaseListener。', code: 'afterPropertiesSet():\n  refresh("startup check", this::read);' },
+    { b: '阶段 5', l: 'SmartInit', t: 'SmartInitializingSingleton', w: '在全部非懒加载单例 Bean 创建完毕后统一执行一次。', s: '挂载全局监听器并安全调用协作者。', tr: '不会对 prototype 作用域 Bean 触发。', c: 'VaultTokenLifecycleWatcher', u: '启用 retainOnIoError、挂载认证监听器，并记录启动初始 Token 基线。', code: 'afterSingletonsInstantiated():\n  lifecycle.setLeaseStrategy(retainOnIoError());' },
+    { b: '阶段 6', l: '运行时事件', t: '运行时事件（ApplicationEvent）', w: '通过 ApplicationEventPublisher 与 @EventListener 解耦发布/订阅（默认同步执行）。', s: '指标打点、审计日志、下游松耦合响应。', tr: '监听器抛出的未捕获异常会直接冒回发布方！', c: 'DatabaseCredentialBinding.apply()', u: '仅在 update 成功后发布 DatabaseCredentialsRotatedEvent，并用 try/catch(RuntimeException) 隔离故障。', code: 'try { publisher.publishEvent(event); }\ncatch (RuntimeException ex) { log.error(...); }' },
+    { b: '阶段 7', l: '优雅关闭', t: 'DisposableBean', w: '在 ApplicationContext 优雅关闭（SIGTERM）时执行。', s: '取消定时任务、移除监听器、关闭守护线程池。', tr: '已被取消的任务可能正在等待 synchronized(this)，必须检查标志位或 revision。', c: 'CredentialMaintenance & TokenWatcher', u: '递增 revision、取消待执行 Future、移除监听器并调用 shutdownNow()。', code: 'cancelPending();\ntimer.shutdownNow();' }
+  ];
+  let lcIdx = 0;
+  function renderLc() {
+    const s = LC[lcIdx];
+    $('lc-steps').innerHTML = LC.map((x, i) => `<button type="button" class="pill" data-i="${i}" aria-pressed="${i===lcIdx}">${i+1}. ${x.l}</button>`).join('');
+    $('lc-steps').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { lcIdx = Number(b.dataset.i); renderLc(); }));
+    $('lc-badge').textContent = s.b; $('lc-title').textContent = s.t; $('lc-what').textContent = s.w;
+    $('lc-safe').textContent = s.s; $('lc-trap').textContent = s.tr;
+    $('lc-class').textContent = s.c; $('lc-use').textContent = s.u; $('lc-code').textContent = s.code;
+  }
+  $('lc-prev').addEventListener('click', () => { lcIdx = Math.max(0, lcIdx - 1); renderLc(); });
+  $('lc-next').addEventListener('click', () => { lcIdx = Math.min(LC.length - 1, lcIdx + 1); renderLc(); });
+  renderLc();
+
+  const QUIZ = [
+    { q: '想在 Spring Cloud Vault 读取动态角色前，把它从 RENEW 改成 ROTATE？', a: 'ConfigDataLocationResolver', why: '等到 @Bean 方法执行时，RENEW 租约已经被注册好了。' },
+    { q: '想在连接池建立任何连接前，包裹 Hikari 内部的 DriverDataSource？', a: 'BeanPostProcessor (LOWEST)', why: 'pool.isRunning() 为 true 后 Hikari 禁止再调用 setDataSource()。' },
+    { q: '想等所有单例 Bean 就绪后再挂载 Token 监听器并获取基线？', a: 'SmartInitializingSingleton', why: '彻底避免启动顺序竞态与循环依赖。' }
+  ];
+  $('lc-quiz').innerHTML = QUIZ.map(x => `<details class="dec"><summary><span>${x.q}</span><span class="chip c-acc">看答案</span></summary><div class="body"><strong style="color:var(--ok)">${x.a}</strong><span class="small">${x.why}</span></div></details>`).join('');
+
+  /* ==================== 第一部分：软驱逐与超时 ==================== */
+  let seVer = 1, seSlots = [];
+  function resetSe() {
+    seVer = 1;
+    seSlots = [{id:1,state:'idle',pw:'pw-v1',drain:false},{id:2,state:'busy',pw:'pw-v1',drain:false},{id:3,state:'idle',pw:'pw-v1',drain:false},{id:4,state:'busy',pw:'pw-v1',drain:false}];
+    $('se-msg').textContent = '当前连接池密码：pw-v1'; renderSe();
+  }
+  function renderSe() {
+    const active = `pw-v${seVer}`;
+    $('se-grid').innerHTML = seSlots.map(s => `<button type="button" data-sid="${s.id}" class="slot ${s.drain?'stale':s.state==='busy'?'busy':''}">
+      <div class="kv"><span class="mono" style="font-weight:600">#${s.id}</span><span>${s.drain?'待回收':s.state}</span></div>
+      <div class="mono" style="font-size:12px;color:${s.pw!==active?'var(--warn)':'var(--ink)'}">${s.pw}</div></button>`).join('');
+    $('se-grid').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      const s = seSlots.find(x => x.id === Number(b.dataset.sid));
+      if (s.state === 'busy') { s.state = 'idle'; if (s.drain) { s.drain = false; s.pw = `pw-v${seVer}`; $('se-msg').textContent = `#${s.id} 归还后已关闭并重建为 pw-v${seVer}`; } }
+      else s.state = 'busy';
+      renderSe();
+    }));
+  }
+  $('se-evict').addEventListener('click', () => {
+    seVer++; const next = `pw-v${seVer}`; let cl = 0, dr = 0;
+    seSlots.forEach(s => { if (s.state === 'idle') { s.pw = next; s.drain = false; cl++; } else { s.drain = true; dr++; } });
+    $('se-msg').textContent = `已切换至 ${next}：${cl} 条空闲立即重建，${dr} 条在途等待归还回收（点击 busy 模拟归还）。`; renderSe();
+  });
+  $('se-reset').addEventListener('click', resetSe);
+  resetSe();
+
+  function updateTo() {
+    const vc = +$('to-vc').value, vr = +$('to-vr').value, hc = +$('to-hc').value, sum = vc + vr, ok = sum < hc;
+    $('to-vc-v').textContent = vc + 's'; $('to-vr-v').textContent = vr + 's'; $('to-hc-v').textContent = hc + 's';
+    $('to-sum').textContent = `${sum}s / ${hc}s`;
+    $('to-badge').textContent = ok ? '正常' : '启动告警！';
+    $('to-badge').className = `chip ${ok ? 'c-ok' : 'c-warn'}`;
+    $('to-bar').style.width = `${Math.min(100, sum / hc * 100)}%`;
+    $('to-bar').style.background = ok ? 'var(--ok)' : 'var(--bad)';
+  }
+  ['to-vc','to-vr','to-hc'].forEach(id => $(id).addEventListener('input', updateTo));
+  updateTo();
+
+  /* ==================== 第二部分：4 层类依赖图 ==================== */
+  const CLASSES = [
+    { id:'loc', pkg:'autoconfigure', name:'VaultCredentialLocationResolver', label:'LocationResolver', sub:'ConfigData (@Order 0)', kind:'final class', x:20, y:30, w:162, h:56, slices:['all','static','dynamic'],
+      summary:'在 spring.config.import 期间拦截裸形式 vault:/vault://，在读取 Vault 前把元数据替换为 DatabaseRole。',
+      ifaces:['VaultConfigDataLocationResolver','spring.factories','@Order(0)'], methods:['isResolvable(ctx, loc)','resolveProfileSpecific(ctx, loc, prof)'],
+      why:'在 Spring Vault 创建请求前就选定 Mode.ROTATE，彻底避免动态角色产生双租约 Bug。', edgesOut:['role','props'], edgesIn:[] },
+    { id:'role', pkg:'autoconfigure', name:'DatabaseRole', label:'DatabaseRole', sub:'元数据 + 3 个 Condition', kind:'final class', x:206, y:30, w:160, h:56, slices:['all','static','dynamic'],
+      summary:'计算 Vault 路径、决定 Mode.ROTATE 或 Mode.RENEW、转换自定义字段名，并提供 Static/Dynamic/StaticRetry 条件判断。',
+      ifaces:['SecretBackendMetadataWrapper','LeasingSecretBackendMetadata'], methods:['getPath() / getLeaseMode()','isStatic(override, staticRole)','matches(original)'],
+      why:'把角色模式判断集中在一处，保证 ConfigData 解析与 @Conditional 装配永远一致。', edgesOut:[], edgesIn:[] },
+    { id:'props', pkg:'common', name:'VaultCredentialProperties', label:'CredentialProperties', sub:'vault.credential.*', kind:'record', x:390, y:30, w:160, h:56, slices:['all','static','dynamic','token'],
+      summary:'不可变 Java 21 record 配置树，自带 @DefaultValue 默认值及紧凑构造函数参数校验。',
+      ifaces:['@ConfigurationProperties','Token / Database / StaticRole'], methods:['enabled, token, database','validateInterval(>= 1ms)'],
+      why:'启动绑定阶段快速失败，避免非法时长或重复 key 潜伏到数月后的轮换时刻。', edgesOut:[], edgesIn:[] },
+    { id:'autoconf', pkg:'autoconfigure', name:'VaultCredentialAutoConfiguration', label:'AutoConfiguration', sub:'Database + Hikari 配置', kind:'class', x:574, y:30, w:162, h:56, slices:['all','static','dynamic','token'],
+      summary:'顺序位于 VaultAutoConfiguration 之后、DataSourceAutoConfiguration 之前；负责装配 watcher、binding、策略 Bean 与 Hikari 更新器。',
+      ifaces:['@AutoConfiguration','DatabaseConfiguration','HikariConfiguration'], methods:['vaultTokenLifecycleWatcher()','vaultDatabaseCredentialBinding()','warnIfVaultSlowerThanPool()'],
+      why:'保证 Vault Bean 已就绪，并且 Hikari 校验与包裹在建立连接前完成。', edgesOut:['watcher','binding','staticRef','dynRot','retryCfg','hikariUpd','props'], edgesIn:[] },
+    { id:'extvault', pkg:'Spring Vault', name:'SessionManager / LeaseContainer', label:'Spring Vault Core', sub:'会话 + 租约容器', kind:'external', x:758, y:30, w:126, h:56, slices:['all','static','dynamic','token'],
+      summary:'Spring Vault 原生的 Token 登录续期管理器与动态租约容器。',
+      ifaces:['LifecycleAwareSessionManagerSupport','AuthenticationEventMulticaster','SecretLeaseContainer'], methods:['getSessionToken()','setLeaseStrategy()','rotate() / addLeaseListener()'],
+      why:'Starter 复用官方扩展钩子，不魔改或替换 Spring Vault 内核。', edgesOut:[], edgesIn:[] },
+    { id:'watcher', pkg:'token', name:'VaultTokenLifecycleWatcher', label:'TokenLifecycleWatcher', sub:'保留 Token + 主动重登', kind:'final class', x:20, y:154, w:176, h:56, slices:['all','token','dynamic'],
+      summary:'启用 retainOnIoError，记录续期与失败，在守护线程执行主动重登录，并在登录锁之外通知 TokenChangeListener。',
+      ifaces:['SmartInitializingSingleton','DisposableBean'], methods:['afterSingletonsInstantiated()','onAuthentication(ev)','onError(ev)','requestLogin()'],
+      why:'扛住短暂网络抖动，同时避免在 Spring 登录锁内回调引发死锁。', edgesOut:['extvault','tokList'], edgesIn:[] },
+    { id:'tokList', pkg:'token', name:'TokenChangeListener', label:'TokenChangeListener', sub:'onTokenChanged(Instant)', kind:'interface', x:224, y:154, w:164, h:56, slices:['all','token','dynamic','ext'],
+      summary:'函数式回调接口，仅在重登录生成新 Token 时触发。',
+      ifaces:['@FunctionalInterface','扩展点'], methods:['void onTokenChanged(Instant)'],
+      why:'只传递 Instant loginTime，绝不向业务监听器暴露原始 VaultToken。', edgesOut:[], edgesIn:[] },
+    { id:'maint', pkg:'database', name:'CredentialMaintenance', label:'CredentialMaintenance', sub:'调度器 + 指数退避', kind:'abstract class', x:416, y:154, w:172, h:56, slices:['all','static','dynamic'],
+      summary:'共享守护调度线程池（vault-database-credentials）、revision 取消校验、指数退避（上限 5m）及脱敏堆栈。',
+      ifaces:['abstract class','DisposableBean'], methods:['schedule(delay, action)','cancelPending()','backoff(base, failures)','sanitizedStackTrace(ex)'],
+      why:'在静态与动态策略间复用调度、关闭与日志脱敏逻辑。', edgesOut:['binding'], edgesIn:[] },
+    { id:'retryCfg', pkg:'autoconfigure', name:'HikariRetryConfigurer', label:'HikariRetryConfigurer', sub:'BeanPostProcessor', kind:'final class', x:616, y:154, w:268, h:56, slices:['all','static'],
+      summary:'在连接池启动前（!pool.isRunning()）定位唯一/主 DataSource，安全解包 Spring DelegatingDataSource 并安装认证失败重试。',
+      ifaces:['BeanPostProcessor','Ordered.LOWEST_PRECEDENCE','@Conditional(StaticRetry)'], methods:['postProcessAfterInitialization()','selectsPool()','findPool(ds)'],
+      why:'仅在启动前包裹 DriverDS，且绝不误改非主连接池。', edgesOut:['hikariUpd','staticRef'], edgesIn:[] },
+    { id:'dynRot', pkg:'database', name:'DatabaseCredentialRotator', label:'DynamicRotator', sub:'继承 Maintenance', kind:'final class', x:20, y:278, w:186, h:56, slices:['all','dynamic'],
+      summary:'跟踪 ConfigData 注册的唯一 ROTATE 租约，处理 SecretNotFoundEvent、滞后报错、Token 替换及 rotate() 异常兜底。',
+      ifaces:['CredentialMaintenance','InitializingBean','LeaseListener','TokenChangeListener'], methods:['rotateNow(reason)','onTokenChanged(t)','onLeaseEvent(ev)','onLeaseError(ev, ex)'],
+      why:'完整覆盖 Spring Vault 动态租约的各类边界故障。', edgesOut:['maint','extvault','binding','tokList'], edgesIn:[] },
+    { id:'staticRef', pkg:'database', name:'StaticCredentialRefresher', label:'StaticRefresher', sub:'继承 Maintenance', kind:'final class', x:234, y:278, w:192, h:56, slices:['all','static'],
+      summary:'通过 delayAfter(ttl, changed) 调度检查（5m 轮询 → ttl+2s 精准 → 超期退避），并提供合并去重的 28P01 自愈。',
+      ifaces:['CredentialMaintenance','InitializingBean','LeaseListener'], methods:['afterPropertiesSet()','refreshNow(reason)','refreshAfterAuthFailure(pw)','delayAfter(ttl, changed)'],
+      why:'同时覆盖 90 天定时轮换与运维临时强制轮换。', edgesOut:['maint','binding','extvault'], edgesIn:[] },
+    { id:'binding', pkg:'database', name:'DatabaseCredentialBinding', label:'CredentialBinding', sub:'应用更新 + 发事件', kind:'final class', x:454, y:278, w:190, h:56, slices:['all','static','dynamic'],
+      summary:'持有精确 PropertySource 与 volatile current 凭据；先更新连接池，再于 try/catch 内发布 RotatedEvent。',
+      ifaces:['唯一状态真源'], methods:['current() / credentials(map)','apply(next, leaseId, ttl, reason)'],
+      why:'跳过无变化更新、避免失败时发假事件、隔离监听器异常。', edgesOut:['updater','creds','rotEv'], edgesIn:[] },
+    { id:'retryDs', pkg:'database', name:'RetryOnAuthFailureDataSource', label:'RetryOnAuthFailureDS', sub:'捕获 SQLState 28*', kind:'final class', x:672, y:278, w:212, h:56, slices:['all','static'],
+      summary:'包裹 Hikari 内部的 DriverDataSource，捕获 SQLState 28* 后最多重试一次物理登录。',
+      ifaces:['extends DelegatingDataSource'], methods:['getConnection(user, pw)','isAuthenticationFailure(ex)'],
+      why:'绝不重试 SQL 或事务，只重试底层建连登录。', edgesOut:['staticRef'], edgesIn:[] },
+    { id:'creds', pkg:'database', name:'DatabaseCredentials', label:'DatabaseCredentials', sub:'record [redacted]', kind:'record', x:20, y:392, w:168, h:52, slices:['all','static','dynamic'],
+      summary:'包级不可变凭据对，拒绝空白用户名/密码并重写 toString() 脱敏。',
+      ifaces:['record (package-private)'], methods:['of(user, secret)','toString() -> "[redacted]"'],
+      why:'从数据结构层杜绝半成品凭据与日志泄漏密码。', edgesOut:[], edgesIn:[] },
+    { id:'rotEv', pkg:'database', name:'DatabaseCredentialsRotatedEvent', label:'RotatedEvent', sub:'record（不含密码）', kind:'record', x:212, y:392, w:170, h:52, slices:['all','static','dynamic','ext'],
+      summary:'仅在真实轮换成功后发布，携带 path、previousUsername、username、leaseId（静态为 null）、leaseDuration、reason。',
+      ifaces:['public record','@EventListener 扩展点'], methods:['path, previousUsername, username','leaseId（静态角色为 null）'],
+      why:'将监控打点与审计日志从 Starter 内核中彻底解耦。', edgesOut:[], edgesIn:[] },
+    { id:'updater', pkg:'database', name:'DatabaseCredentialUpdater', label:'CredentialUpdater', sub:'update(user, pw)', kind:'interface', x:406, y:392, w:168, h:52, slices:['all','static','dynamic','ext'],
+      summary:'统一应用用户名与密码的目标抽象接口。',
+      ifaces:['@FunctionalInterface','扩展点（@Bean）'], methods:['void update(String u, String p)'],
+      why:'支持业务通过一行 lambda 自定义多数据源或非 Hikari 连接池更新。', edgesOut:[], edgesIn:[] },
+    { id:'hikariUpd', pkg:'database', name:'HikariCredentialUpdater', label:'HikariUpdater', sub:'原子替换 + 软驱逐', kind:'final class', x:598, y:392, w:158, h:52, slices:['all','static','dynamic'],
+      summary:'校验 JDBC-URL 连接池配置、挂载 RetryOnAuthFailureDS、原子调用 setCredentials() 并软驱逐连接。',
+      ifaces:['implements CredentialUpdater'], methods:['update(u, p) [原子]','enableAuthFailureRetry()','connectionTimeoutMillis()'],
+      why:'避免错配窗口，确保在途事务不断开。', edgesOut:['retryDs','updater','hikari'], edgesIn:[] },
+    { id:'hikari', pkg:'HikariCP', name:'HikariDataSource', label:'HikariDataSource', sub:'MXBean + DriverDS', kind:'external', x:774, y:392, w:110, h:52, slices:['all','static','dynamic'],
+      summary:'运行中的 JDBC 连接池，通过 HikariConfigMXBean 与 HikariPoolMXBean 更新。',
+      ifaces:['HikariConfigMXBean','HikariPoolMXBean'], methods:['setCredentials(Credentials)','softEvictConnections()'],
+      why:'Spring Boot 默认连接池，在途连接归还后平滑销毁。', edgesOut:[], edgesIn:[] }
+  ];
+  const byId = Object.fromEntries(CLASSES.map(c => [c.id, c]));
+  const EDGES = [];
+  CLASSES.forEach(s => s.edgesOut.forEach(t => { if (byId[t]) { EDGES.push({ from:s.id, to:t }); byId[t].edgesIn.push(s.id); } }));
+  function ep(a, b) {
+    const ax = a.x + a.w/2, ay = a.y + a.h/2, bx = b.x + b.w/2, by = b.y + b.h/2;
+    if (Math.abs(a.y - b.y) < 10) {
+      const ltr = bx > ax, sx = ltr ? a.x + a.w : a.x, ex = ltr ? b.x : b.x + b.w;
+      return Math.abs(ex - sx) > 120 ? `M ${sx} ${ay} Q ${(sx+ex)/2} ${ay + (a.y < 200 ? -24 : 24)} ${ex} ${by}` : `M ${sx} ${ay} L ${ex} ${by}`;
+    }
+    const dn = by > ay, sy = dn ? a.y + a.h : a.y, ey = dn ? b.y : b.y + b.h, my = (sy + ey) / 2;
+    return `M ${ax} ${sy} C ${ax} ${my}, ${bx} ${my}, ${bx} ${ey}`;
+  }
+  let selId = 'staticRef', flt = 'all';
+  function buildArch() {
+    let g = `<defs>
+      <marker id="ma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--mut)"/></marker>
+      <marker id="ma-in" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--warn)"/></marker>
+      <marker id="ma-out" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--ok)"/></marker>
+      <marker id="ma-pri" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--acc)"/></marker>
+    </defs>`;
+    [{y:12,h:90,l:'第 1 层 · 启动引导与 ConfigData'},{y:136,h:90,l:'第 2 层 · 监听、基类与连接池钩子'},{y:260,h:90,l:'第 3 层 · 策略、绑定与重试'},{y:374,h:86,l:'第 4 层 · 目标、数据与事件'}]
+      .forEach(l => g += `<rect x="8" y="${l.y}" width="884" height="${l.h}" rx="12" fill="var(--soft)" stroke="var(--line)" stroke-width="0.6"/><text x="20" y="${l.y+13}" font-size="12" font-weight="600" fill="var(--mut)">${l.l}</text>`);
+    EDGES.forEach((e, i) => g += `<path id="de-${i}" data-f="${e.from}" data-t="${e.to}" class="dep-edge" d="${ep(byId[e.from],byId[e.to])}" marker-end="url(#ma)"/>`);
+    CLASSES.forEach(c => {
+      const k = c.kind === 'external' ? 'ext' : (c.kind === 'interface' || c.kind === 'record') ? 'iface' : '';
+      g += `<g id="cn-${c.id}" class="cls-node ${k}" data-id="${c.id}" tabindex="0" role="button" aria-label="${c.name}"><rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="8"/><text x="${c.x+c.w/2}" y="${c.y+(c.h>54?25:22)}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${c.label}</text><text x="${c.x+c.w/2}" y="${c.y+(c.h>54?43:40)}" text-anchor="middle" font-size="12" fill="var(--mut)">${c.sub}</text></g>`;
+    });
+    $('arch-svg').innerHTML = g;
+    $('arch-svg').querySelectorAll('.cls-node').forEach(el => {
+      const pick = () => { selId = el.dataset.id; updMap(); renIns(); };
+      el.addEventListener('click', pick);
+      el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); } });
+    });
+  }
+  function updMap() {
+    const sel = byId[selId];
+    CLASSES.forEach(c => {
+      const el = $('cn-' + c.id); el.classList.remove('selected','incoming','outgoing','dim');
+      if (c.id === selId) el.classList.add('selected');
+      else if (sel.edgesIn.includes(c.id)) el.classList.add('incoming');
+      else if (sel.edgesOut.includes(c.id)) el.classList.add('outgoing');
+      else if (flt !== 'all' && !c.slices.includes(flt)) el.classList.add('dim');
+    });
+    $('arch-svg').querySelectorAll('.dep-edge').forEach(e => {
+      const f = e.dataset.f, t = e.dataset.t; e.classList.remove('incoming','outgoing','filter-on','dim');
+      if (t === selId) { e.classList.add('incoming'); e.setAttribute('marker-end','url(#ma-in)'); }
+      else if (f === selId) { e.classList.add('outgoing'); e.setAttribute('marker-end','url(#ma-out)'); }
+      else if (flt !== 'all' && byId[f].slices.includes(flt) && byId[t].slices.includes(flt)) { e.classList.add('filter-on'); e.setAttribute('marker-end','url(#ma-pri)'); }
+      else { e.classList.add('dim'); e.setAttribute('marker-end','url(#ma)'); }
+    });
+  }
+  function renIns() {
+    const c = byId[selId];
+    $('ins-pkg').textContent = c.pkg.includes(' ') ? c.pkg : `com.byteoasis.vault.common.${c.pkg === 'common' ? '' : c.pkg}`.replace(/\.$/,'');
+    $('ins-name').textContent = c.name; $('ins-kind').textContent = c.kind;
+    $('ins-summary').textContent = c.summary;
+    $('ins-ifaces').innerHTML = c.ifaces.map(i => `<span class="chip c-mut mono">${i}</span>`).join('');
+    $('ins-methods').innerHTML = c.methods.map(m => `<li>${m}</li>`).join('');
+    $('ins-why').textContent = c.why;
+    const chip = (id, col) => `<button type="button" data-j="${id}" class="mono" style="padding:2px 7px;min-height:0;font-size:12px;color:${col}">${byId[id].label}</button>`;
+    $('ins-in').innerHTML = c.edgesIn.length ? c.edgesIn.map(id => chip(id,'var(--warn)')).join('') : '<span class="tiny">入口 / SPI</span>';
+    $('ins-out').innerHTML = c.edgesOut.length ? c.edgesOut.map(id => chip(id,'var(--ok)')).join('') : '<span class="tiny">终端节点</span>';
+    $('inspector').querySelectorAll('button[data-j]').forEach(b => b.addEventListener('click', () => { selId = b.dataset.j; updMap(); renIns(); }));
+  }
+  document.querySelectorAll('#design-map button.pill').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('#design-map button.pill').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    flt = btn.dataset.flt; updMap();
+  }));
+  buildArch(); updMap(); renIns();
+
+  /* ==================== 第二部分：阶段与对比 ==================== */
+  $('life-grid').innerHTML = [
+    ['1','c-acc','ConfigData','spring.factories','LocationResolver + DatabaseRole','在上下文存在前运行；设置 Mode.ROTATE 或保持 Mode.RENEW。'],
+    ['2','c-acc','自动装配','AutoConfiguration.imports','VaultCredentialAutoConfiguration','顺序 Vault → Starter → JDBC；严格二选一注册策略。'],
+    ['3','c-warn','池后处理','BeanPostProcessor','HikariRetryConfigurer','在 pool.isRunning() 变 true 前包裹 DriverDS。'],
+    ['4','c-ok','绑定与校验','@Bean 创建','Binding + HikariUpdater','静默应用启动密码；校验超时与 Hikari 配置。'],
+    ['5','c-ok','策略初始化','InitializingBean','StaticRefresher / DynamicRotator','重拉最新 ttl 启动定时，或挂载 LeaseListener。'],
+    ['6','c-ok','Token 挂载','SmartInitializingSingleton','VaultTokenLifecycleWatcher','启用 retainOnIoError 并记录初始 Token 基线。'],
+    ['7','c-acc','稳态运行','守护线程','vault-database / vault-token','定时轮询、退避、主动重登录与 28* 响应式重试。'],
+    ['8','c-bad','优雅关闭','DisposableBean','Maintenance & TokenWatcher','递增 revision、取消任务、注销监听、关闭线程池。']
+  ].map(([n,c,t,h,w,d]) => `<div class="panel"><div class="between mb1"><span class="chip ${c}">阶段 ${n}</span><code class="tiny">${h}</code></div><h4>${t}</h4><div class="tiny mono" style="color:var(--acc);margin-bottom:4px">${w}</div><p class="small" style="margin:0">${d}</p></div>`).join('');
+
+  document.querySelectorAll('#design-cmp button.pill').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('#design-cmp button.pill').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    const sh = btn.dataset.cf === 'shared';
+    $('cmp-static').style.opacity = sh ? '.32' : '1';
+    $('cmp-dynamic').style.opacity = sh ? '.32' : '1';
+  }));
+
+  /* ==================== 第三部分：实时模拟器 ==================== */
+  const ROT_PERIOD = 90 * 86400, MAX_CHECK = 300, READ_AFTER = 2, RETRY_INT = 30, MIN_REREAD = 10;
+  let sim = {};
+  function addLog(tag, cls, msg) {
+    sim.logs.unshift({ t: fmtClock(sim.now), tag, cls, msg });
+    if (sim.logs.length > 24) sim.logs.pop();
+    $('sim-log').innerHTML = sim.logs.map(l => `<div class="logitem"><span class="chip ${l.cls}">${l.tag}</span><div><span class="tiny">${l.t}</span> ${l.msg}</div></div>`).join('');
+  }
+  function pushEv(ttl, reason) {
+    sim.events.unshift({ t: fmtClock(sim.now), ttl: fmtDur(ttl), reason });
+    $('sim-events').innerHTML = sim.events.map(e => `<div class="evitem"><div class="between"><strong style="color:var(--acc)">DatabaseCredentialsRotatedEvent</strong><span class="tiny mono">${e.t}</span></div><div class="mono" style="margin:2px 0">user=app_user · leaseId=null · ttl=${e.ttl}</div><div class="tiny">原因：${e.reason}（不含密码）</div></div>`).join('');
+  }
+  function flash(edgeId, cls, mk, nodes, ncls, pcol) {
+    const svg = $('sim-svg'), e = svg.querySelector('#' + edgeId);
+    if (e) { e.classList.remove('active','ok','alert','warn'); e.classList.add(cls); e.setAttribute('marker-end', `url(#${mk})`); }
+    nodes.forEach(id => { const n = svg.querySelector('#' + id); if (n) { n.classList.remove('active','ok','alert','warn'); n.classList.add(ncls); } });
+    animPkt(svg, $('sim-pkt'), edgeId, pcol, 560);
+    setTimeout(() => {
+      if (e) { e.classList.remove('active','ok','alert','warn'); e.setAttribute('marker-end', 'url(#sa)'); }
+      nodes.forEach(id => { const n = svg.querySelector('#' + id); if (n) n.classList.remove('active','ok','alert','warn'); });
+    }, 900);
+  }
+  function resetSim() {
+    sim = { now:0, paused:false, ver:1, vaultPw:'pw-v1', pgPw:'pw-v1', poolPw:'pw-v1', curPw:'pw-v1', ttl:ROT_PERIOD, nextCheck:MAX_CHECK, mode:'5m 轮询', ovDelay:null, vaultUp:true, reads:1, lastAuth:-999, coal:0, ok:6, err:0, rec:0, tokGen:1, tokPct:100, tokSt:'有效',
+      conns:[{id:1,pw:'pw-v1',st:'idle'},{id:2,pw:'pw-v1',st:'busy'},{id:3,pw:'pw-v1',st:'idle'},{id:4,pw:'pw-v1',st:'busy'},{id:5,pw:'pw-v1',st:'idle'},{id:6,pw:'pw-v1',st:'idle'}], logs:[], events:[] };
+    addLog('启动','c-acc','自动装配已接线 StaticRefresher 与 RetryOnAuthFailureDS');
+    addLog('启动','c-ok','启动时重新读取：pw-v1，5 分钟后下次检查');
+    $('sim-events').innerHTML = '<div class="evitem tiny" style="font-style:italic">尚无轮换事件。启动绑定直接调用 updater.update()，不发布事件。</div>';
+    renderSim();
+  }
+  function rotateVault(reason) {
+    sim.ver++; const next = `pw-v${sim.ver}`; sim.vaultPw = next; sim.pgPw = next; sim.ttl = ROT_PERIOD;
+    flash('se-vt-pg','warn','sa-warn',['sn-vt','sn-pg'],'warn','--warn');
+    addLog('VAULT','c-warn',`已轮换 app_user → ${next}（${reason}）`);
+    $('sim-bus-status').textContent = `Vault 已轮换为 ${next}；连接池仍持有 ${sim.poolPw}。`;
+  }
+  function readVault(reason) {
+    if (!sim.vaultUp) {
+      sim.nextCheck = RETRY_INT; sim.mode = '重试 30s';
+      flash('se-st-vt','alert','sa-bad',['sn-st','sn-vt'],'alert','--bad');
+      addLog('错误','c-bad','vault.read() 失败（ResourceAccessException）— 30 秒后重试');
+      renderSim(); return false;
+    }
+    sim.reads++;
+    flash('se-st-vt','active','sa-acc',['sn-st','sn-vt'],'active','--acc');
+    let changed = false;
+    if (sim.curPw !== sim.vaultPw) {
+      changed = true; sim.poolPw = sim.vaultPw; sim.curPw = sim.vaultPw;
+      sim.conns.forEach(c => { if (c.st === 'idle') { c.pw = sim.poolPw; c.pulse = true; } else c.drain = true; });
+      flash('se-st-app','ok','sa-acc',['sn-st','sn-app'],'ok','--ok');
+      addLog('轮换','c-ok',`setCredentials(${sim.poolPw}) + softEvictConnections()（${reason}）`);
+      pushEv(sim.ttl, reason);
+      $('sim-bus-status').textContent = `连接池已原子更新为 ${sim.poolPw}；在途连接归还后平滑回收。`;
+      setTimeout(() => { sim.conns.forEach(c => c.pulse = false); renderPool(); }, 600);
+    } else {
+      addLog('调度','c-acc',`密码未变化（${sim.vaultPw}），ttl=${fmtDur(sim.ttl)}`);
+    }
+    if (sim.ttl <= 0) { sim.ovDelay = (changed || sim.ovDelay == null) ? READ_AFTER : Math.min(sim.ovDelay*2, MAX_CHECK); sim.nextCheck = sim.ovDelay; sim.mode = `退避 ${fmtDur(sim.ovDelay)}`; }
+    else if (sim.ttl >= MAX_CHECK) { sim.ovDelay = null; sim.nextCheck = MAX_CHECK; sim.mode = '5m 轮询'; }
+    else { sim.ovDelay = null; sim.nextCheck = Math.min(sim.ttl + READ_AFTER, MAX_CHECK); sim.mode = `ttl+${READ_AFTER}s`; }
+    renderSim(); return changed;
+  }
+  function openConn(idx = null) {
+    const used = sim.poolPw, p = idx !== null ? `[线程${idx}] ` : '';
+    if (used === sim.pgPw) {
+      sim.ok++; flash('se-app-pg','ok','sa-acc',['sn-app','sn-pg'],'ok','--ok');
+      addLog('PG','c-ok',`${p}使用 ${used} 认证成功`); renderSim(); return;
+    }
+    sim.err++; flash('se-app-pg','alert','sa-bad',['sn-app','sn-pg'],'alert','--bad');
+    addLog('28P01','c-bad',`${p}拒绝 ${used}（SQLState 28P01）`);
+    if (sim.curPw !== used) {
+      sim.coal++; sim.ok++; sim.rec++;
+      addLog('重试','c-ok',`${p}合并成功！复用已刷新的 ${sim.curPw}（0 次额外 Vault 请求）`); renderSim(); return;
+    }
+    const since = sim.now - sim.lastAuth;
+    if (since < MIN_REREAD) { addLog('限流','c-warn',`${p}被 minRereadInterval 拦截（剩余 ${Math.ceil(MIN_REREAD-since)}s）`); renderSim(); return; }
+    sim.lastAuth = sim.now;
+    flash('se-app-st','alert','sa-bad',['sn-app','sn-st'],'warn','--bad');
+    if (readVault('数据库认证失败') && sim.curPw === sim.pgPw) {
+      sim.ok++; sim.rec++; addLog('重试','c-ok',`${p}使用 ${sim.curPw} 重试物理登录 1 次 → 成功`);
+    } else addLog('错误','c-bad',`${p}重试仍未成功，异常上抛`);
+    renderSim();
+  }
+  function renderPool() {
+    $('pool-grid').innerHTML = sim.conns.map(c => `<button type="button" data-cid="${c.id}" class="slot ${c.pw!==sim.pgPw?'stale':c.st==='busy'?'busy':''} ${c.pulse?'pulse':''}">
+      <div class="kv"><span class="mono" style="font-weight:600">#${c.id}</span><span class="tiny">${c.drain?'待回收':c.st}</span></div>
+      <div class="mono" style="font-size:12px">${c.pw}</div></button>`).join('');
+    $('pool-grid').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+      const c = sim.conns.find(x => x.id === Number(b.dataset.cid));
+      if (c.st === 'busy') { c.st = 'idle'; if (c.drain) { c.drain = false; c.pw = sim.poolPw; c.pulse = true; addLog('连接池','c-ok',`在途连接 #${c.id} 归还 → 回收并重建为 ${c.pw}`); setTimeout(() => { c.pulse = false; renderPool(); }, 500); } }
+      else c.st = 'busy';
+      renderPool();
+    }));
+  }
+  function renderSim() {
+    $('sim-clock').textContent = fmtClock(sim.now); $('sim-ttl-readout').textContent = fmtDur(sim.ttl); $('sim-check-readout').textContent = `${fmtDur(sim.nextCheck)} 后`;
+    $('pool-pw').textContent = sim.poolPw; $('st-current').textContent = sim.curPw; $('vault-pw').textContent = sim.vaultPw; $('pg-pw').textContent = sim.pgPw;
+    $('vault-reads').textContent = sim.reads; $('st-coalesced').textContent = sim.coal; $('st-overdue').textContent = sim.ovDelay == null ? '无' : fmtDur(sim.ovDelay);
+    $('pg-ok').textContent = sim.ok; $('pg-err').textContent = sim.err; $('pg-recovered').textContent = sim.rec;
+    $('sn-app-sub').textContent = sim.poolPw; $('sn-st-sub').textContent = sim.mode;
+    $('sn-vt-sub').textContent = `${sim.vaultUp?'在线':'离线'} · ${sim.vaultPw}`; $('sn-pg-sub').textContent = `接受 ${sim.pgPw}`;
+    const ok = sim.poolPw === sim.pgPw; $('badge-sync').textContent = ok?'已同步':'密码过期'; $('badge-sync').className = `chip ${ok?'c-ok':'c-warn'}`;
+    $('badge-mode').textContent = sim.mode;
+    $('badge-vault').textContent = sim.vaultUp?'可达':'离线'; $('badge-vault').className = `chip ${sim.vaultUp?'c-ok':'c-bad'}`;
+    $('act-vault-outage').textContent = sim.vaultUp?'断开 Vault':'恢复 Vault';
+    const cd = Math.max(0, MIN_REREAD - (sim.now - sim.lastAuth));
+    $('st-cd-lbl').textContent = cd > 0 ? `${Math.ceil(cd)}s` : '就绪'; $('st-cd-bar').style.width = `${cd/MIN_REREAD*100}%`;
+    $('tok-id').textContent = `T${sim.tokGen}`; $('tok-bar').style.width = `${sim.tokPct}%`; $('tok-status').textContent = sim.tokSt;
+    renderPool();
+  }
+  setInterval(() => {
+    if (sim.paused) return;
+    sim.now++; if (sim.ttl > 0) sim.ttl--; if (sim.nextCheck > 0) sim.nextCheck--;
+    if (sim.ttl === 0 && sim.vaultPw === sim.curPw) rotateVault('90 天定时轮换');
+    if (sim.nextCheck === 0) readVault('定时静态密码检查');
+    sim.tokPct = Math.max(8, sim.tokPct - 0.15);
+    renderSim();
+  }, 1000);
+  $('sim-pause').addEventListener('click', () => { sim.paused = !sim.paused; $('sim-pause').textContent = sim.paused?'继续时钟':'暂停时钟'; });
+  $('sim-reset').addEventListener('click', resetSim);
+  $('act-jump').addEventListener('click', () => { sim.now = ROT_PERIOD - 310; sim.ttl = 310; sim.nextCheck = 10; sim.mode = '5m 轮询'; addLog('时钟','c-acc','已跳至 T−5m 10s — 10 秒后将自动切换为 ttl+2s 精准调度！'); renderSim(); });
+  $('act-force-rotate').addEventListener('click', () => { rotateVault('运维手动强制轮换'); renderSim(); });
+  $('act-new-conn').addEventListener('click', () => openConn());
+  $('act-burst').addEventListener('click', () => { addLog('并发','c-acc','同时发起 5 条 getConnection() 请求...'); [1,2,3,4,5].forEach((i,k) => setTimeout(() => openConn(i), k*130)); });
+  $('act-vault-outage').addEventListener('click', () => { sim.vaultUp = !sim.vaultUp; addLog('VAULT', sim.vaultUp?'c-ok':'c-bad', sim.vaultUp?'Vault 已恢复':'Vault 离线；连接池依靠缓存凭据继续服务'); renderSim(); });
+  $('act-token-io').addEventListener('click', () => { sim.tokSt = '保留(I/O)'; flash('se-st-vt','warn','sa-warn',['sn-st','sn-vt'],'warn','--warn'); addLog('TOKEN','c-warn',`续期发生 I/O 抖动：retainOnIoError 保留 T${sim.tokGen}`); renderSim(); setTimeout(() => { sim.tokSt = '有效'; renderSim(); }, 2200); });
+  $('act-token-expire').addEventListener('click', () => {
+    if (!sim.vaultUp) { sim.tokSt = '重登失败'; addLog('TOKEN','c-bad','LoginTokenExpiredEvent — 重登录失败（Vault 离线）'); renderSim(); return; }
+    sim.tokGen++; sim.tokPct = 100; sim.tokSt = '已重登录'; flash('se-st-vt','ok','sa-acc',['sn-st','sn-vt'],'ok','--ok');
+    addLog('TOKEN','c-ok',`守护线程 vault-token-lifecycle 主动 CERT 重登录 → T${sim.tokGen}`); renderSim();
+    setTimeout(() => { sim.tokSt = '有效'; renderSim(); }, 2200);
+  });
+  resetSim();
+
+  /* ==================== 第三部分：事件追踪器 ==================== */
+  const JN = [
+    {id:'jn-loc',x:16,y:20,w:170,h:58,t:'ConfigData 导入',s:'vault:// (@Order 0)',e:0},
+    {id:'jn-slc',x:215,y:20,w:168,h:58,t:'SecretLeaseContainer',s:'Spring Vault',e:1},
+    {id:'jn-sm',x:410,y:20,w:162,h:58,t:'SessionManager',s:'CERT 认证与续期',e:1},
+    {id:'jn-vt',x:600,y:20,w:164,h:58,t:'Vault / PG',s:'static-creds + 28P01',e:1},
+    {id:'jn-bind',x:16,y:140,w:170,h:58,t:'CredentialBinding',s:'精确 PropertySource',e:0},
+    {id:'jn-ref',x:215,y:140,w:168,h:58,t:'StaticRefresher',s:'定时 + 10s 防抖',e:0},
+    {id:'jn-tok',x:410,y:140,w:162,h:58,t:'TokenWatcher',s:'retainOnIoError',e:0},
+    {id:'jn-ret',x:600,y:140,w:164,h:58,t:'RetryDataSource',s:'包裹 DriverDS',e:0},
+    {id:'jn-ev',x:16,y:256,w:220,h:54,t:'RotatedEvent',s:'@EventListener（无密码）',e:0},
+    {id:'jn-upd',x:290,y:256,w:210,h:54,t:'HikariCredentialUpdater',s:'原子替换 + 软驱逐',e:0},
+    {id:'jn-hk',x:554,y:256,w:210,h:54,t:'HikariDataSource',s:'运行中 JDBC 连接池',e:1}
+  ];
+  const JE = [
+    {id:'je-loc-bind',d:'M 101 78 L 101 140'},{id:'je-loc-slc',d:'M 186 49 L 215 49'},{id:'je-slc-ref',d:'M 299 78 L 299 140'},
+    {id:'je-sm-tok',d:'M 472 78 L 472 140'},{id:'je-tok-sm',d:'M 510 140 L 510 78'},{id:'je-ref-vt',d:'M 383 156 L 600 64'},
+    {id:'je-vt-ret',d:'M 682 78 L 682 140'},{id:'je-ret-ref',d:'M 600 169 L 383 169'},{id:'je-ref-bind',d:'M 215 169 L 186 169'},
+    {id:'je-bind-upd',d:'M 140 198 L 320 256'},{id:'je-bind-ev',d:'M 101 198 L 101 256'},{id:'je-upd-hk',d:'M 500 283 L 554 283'},{id:'je-hk-ret',d:'M 682 256 L 682 198'}
+  ];
+  const JR = {
+    boot:[
+      {t:'1. ConfigData 位置解析',n:['jn-loc','jn-slc'],c:'active',e:['je-loc-slc'],p:'je-loc-slc',d:'仅拦截裸形式 vault:/vault://，附加的 vault://kv/... 原样放行；静态角色保持 Mode.RENEW。',code:'DatabaseRole.isStatic(...) == true\n-> Mode.RENEW'},
+      {t:'2. 启动前包裹连接池',n:['jn-hk','jn-ret'],c:'active',e:['je-hk-ret'],p:'je-hk-ret',d:'HikariRetryConfigurer 在 !pool.isRunning() 时用 RetryOnAuthFailureDS 包裹 DriverDS，不会提前启动连接池。',code:'pool.setDataSource(\n  new RetryOnAuthFailureDataSource(driver, ref));'},
+      {t:'3. 精确绑定与初始写入',n:['jn-loc','jn-bind','jn-upd','jn-hk'],c:'ok',e:['je-loc-bind','je-bind-upd','je-upd-hk'],p:'je-bind-upd',d:'只从该角色专属的 PropertySource 读取初始凭据并静默应用，同时检查 Vault 超时是否小于 Hikari 超时。',code:'// 启动阶段不发布 RotatedEvent'},
+      {t:'4. 立即重拉最新 ttl',n:['jn-ref','jn-vt','jn-slc'],c:'active',e:['je-ref-vt','je-slc-ref'],p:'je-ref-vt',d:'ConfigData 拿到的 ttl 已经过时，因此再读一次 static-creds/<role> 作为调度基准，并监听 secret 重启事件。',code:'refresh("startup check", this::read);\ncontainer.addLeaseListener(this);'},
+      {t:'5. Token 守护就绪',n:['jn-sm','jn-tok'],c:'ok',e:['je-sm-tok'],p:'je-sm-tok',d:'为 SessionManager 开启 retainOnIoError，并记录初始 Token 基线。',code:'lifecycle.setLeaseStrategy(retainOnIoError());'}
+    ],
+    sched:[
+      {t:'1. 5 分钟温和轮询',n:['jn-ref'],c:'active',e:[],p:null,d:'90 天内绝大部分时间（ttl >= 5m）每 5 分钟检查一次，避免依赖单个超长定时器。',code:'if (ttl >= 5m) return 5m;'},
+      {t:'2. 进入精准窗口',n:['jn-ref','jn-vt'],c:'warn',e:['je-ref-vt'],p:'je-ref-vt',d:'当 ttl < 5m 时按 ttl + readAfterRotation（2s）调度，精准落在 Vault 完成轮换之后。',code:'delay = min(ttl + 2s, 5m);'},
+      {t:'3. 返回新密码',n:['jn-vt','jn-ref','jn-bind'],c:'active',e:['je-ref-vt','je-ref-bind'],p:'je-ref-bind',d:'返回新密码与约 90 天的新 ttl；如果值未变则直接跳过。',code:'if (previous.equals(next)) return false;'},
+      {t:'4. 原子替换与软驱逐',n:['jn-bind','jn-upd','jn-hk'],c:'ok',e:['je-bind-upd','je-upd-hk'],p:'je-upd-hk',d:'setCredentials() 原子替换用户名与密码；softEvictConnections() 让空闲连接立刻更新、在途查询安全完成。',code:'config.setCredentials(Credentials.of(u, p));\npool.softEvictConnections();'},
+      {t:'5. 安全发布事件',n:['jn-bind','jn-ev'],c:'ok',e:['je-bind-ev'],p:'je-bind-ev',d:'严格在更新成功后发布事件，并包裹 try/catch，防止业务监听器异常中断轮换。',code:'new DatabaseCredentialsRotatedEvent(\n  path, prev, next, null, ttl, reason);'}
+    ],
+    forced:[
+      {t:'1. PG 拒绝旧密码 (28P01)',n:['jn-vt','jn-ret'],c:'alert',e:['je-vt-ret'],p:'je-vt-ret',d:'月中运维强制轮换。RetryOnAuthFailureDS 遍历整条 SQLException 链查找 SQLState 28*。',code:'if (sqlState.startsWith("28"))\n  refreshAfterAuthFailure(pw);'},
+      {t:'2. 合并请求 + 10s 限流',n:['jn-ret','jn-ref'],c:'warn',e:['je-ret-ref'],p:'je-ret-ref',d:'若其他线程已刷新密码则直接复用（0 次 Vault 调用）；否则受 minRereadInterval (10s) 保护。',code:'if (!current.pw.equals(usedPw)) return current;\nif (since < 10s) return null;'},
+      {t:'3. 立即重读 Vault',n:['jn-ref','jn-vt'],c:'active',e:['je-ref-vt'],p:'je-ref-vt',d:'胜出线程立刻读取 static-creds/<role> 并重设定时器。',code:'refreshNow("database auth failed");'},
+      {t:'4. 原子更新连接池',n:['jn-bind','jn-upd','jn-hk','jn-ev'],c:'ok',e:['je-ref-bind','je-bind-upd','je-upd-hk','je-bind-ev'],p:'je-upd-hk',d:'原子更新 HikariCP 并发布 RotatedEvent。',code:'updater.update(user, freshPw);'},
+      {t:'5. 重试 1 次物理登录',n:['jn-ret','jn-vt'],c:'ok',e:['je-vt-ret'],p:'je-vt-ret',d:'仅重试 1 次 DriverDS.getConnection()，绝不重试 SQL 或事务。',code:'return super.getConnection(fresh.u, fresh.p);'}
+    ],
+    token:[
+      {t:'1. 网络抖动（保留 Token）',n:['jn-sm','jn-tok'],c:'warn',e:['je-sm-tok'],p:'je-sm-tok',d:'retainOnIoError 在短暂 I/O 错误时保留 Token，等待下次续期重试。',code:'if (!strategy.shouldDrop(ex)) return;'},
+      {t:'2. Token 过期 / 被拒绝',n:['jn-sm','jn-tok'],c:'alert',e:['je-sm-tok'],p:'je-sm-tok',d:'LoginTokenExpiredEvent 立即触发主动重登录，不等下一次 Vault 请求。',code:'if (eagerRelogin && !reloginPending) relogin();'},
+      {t:'3. 异步线程 CERT 重登录',n:['jn-tok','jn-sm'],c:'active',e:['je-tok-sm'],p:'je-tok-sm',d:'运行在守护线程 vault-token-lifecycle 上；凭据有效期内证书登录可无感恢复。',code:'manager.getSessionToken();'},
+      {t:'4. 锁外通知监听器',n:['jn-sm','jn-tok','jn-slc','jn-ref'],c:'ok',e:['je-sm-tok','je-slc-ref'],p:'je-slc-ref',d:'在登录锁之外仅传递 Instant loginTime；StaticRefresher 同时监听 secret 重启事件。',code:'callback.onTokenChanged(loginTime);'}
+    ]
+  };
+  let jSc = 'boot', jIdx = 0, jTimer = 0, jPlay = false;
+  function buildJ() {
+    let g = `<defs>
+      <marker id="ja" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--mut)"/></marker>
+      <marker id="ja-acc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--acc)"/></marker>
+      <marker id="ja-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--ok)"/></marker>
+      <marker id="ja-warn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--warn)"/></marker>
+      <marker id="ja-bad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="var(--bad)"/></marker>
+    </defs>`;
+    JE.forEach(e => g += `<path id="${e.id}" class="edge-p" d="${e.d}" marker-end="url(#ja)"/>`);
+    JN.forEach(n => g += `<g id="${n.id}" class="node-g"><rect class="${n.e?'ext':''}" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="9"/><text x="${n.x+n.w/2}" y="${n.y+24}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${n.t}</text><text x="${n.x+n.w/2}" y="${n.y+42}" text-anchor="middle" font-size="12" fill="var(--mut)">${n.s}</text></g>`);
+    g += `<circle id="j-pkt" class="pkt" r="5.5" cx="0" cy="0" fill="var(--acc)"/>`;
+    $('j-svg').innerHTML = g;
+  }
+  function renJ() {
+    const arr = JR[jSc]; jIdx = Math.max(0, Math.min(arr.length - 1, jIdx)); const st = arr[jIdx];
+    $('j-pills').innerHTML = arr.map((s,i) => `<button type="button" class="pill" data-i="${i}" aria-pressed="${i===jIdx}">第 ${i+1} 步</button>`).join('');
+    $('j-pills').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { stopJ(); jIdx = +b.dataset.i; renJ(); }));
+    $('j-step-title').textContent = st.t; $('j-step-count').textContent = `${jIdx+1} / ${arr.length}`;
+    $('j-step-desc').textContent = st.d; $('j-step-code').textContent = st.code;
+    const svg = $('j-svg');
+    JN.forEach(n => { const g = svg.querySelector('#'+n.id); g.classList.remove('active','ok','warn','alert'); if (st.n.includes(n.id)) g.classList.add(st.c); });
+    const mk = st.c==='alert'?'ja-bad':st.c==='warn'?'ja-warn':st.c==='ok'?'ja-ok':'ja-acc';
+    const pc = st.c==='alert'?'--bad':st.c==='warn'?'--warn':st.c==='ok'?'--ok':'--acc';
+    JE.forEach(e => { const el = svg.querySelector('#'+e.id); el.classList.remove('active','ok','warn','alert'); if (st.e.includes(e.id)) { el.classList.add(st.c); el.setAttribute('marker-end',`url(#${mk})`); } else el.setAttribute('marker-end','url(#ja)'); });
+    if (st.p) animPkt(svg, $('j-pkt'), st.p, pc, 620); else $('j-pkt').classList.remove('on');
+  }
+  const stopJ = () => { jPlay = false; clearTimeout(jTimer); $('j-play').textContent = '自动播放'; };
+  const loopJ = () => { if (!jPlay) return; if (jIdx >= JR[jSc].length - 1) { stopJ(); return; } jIdx++; renJ(); jTimer = setTimeout(loopJ, 3600); };
+  $('j-back').addEventListener('click', () => { stopJ(); jIdx--; renJ(); });
+  $('j-next').addEventListener('click', () => { stopJ(); jIdx++; renJ(); });
+  $('j-play').addEventListener('click', () => { if (jPlay) { stopJ(); return; } jPlay = true; $('j-play').textContent = '暂停'; if (jIdx >= JR[jSc].length - 1) { jIdx = 0; renJ(); } jTimer = setTimeout(loopJ, 2500); });
+  document.querySelectorAll('#runtime-journey button[data-sc]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#runtime-journey button[data-sc]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    stopJ(); jSc = b.dataset.sc; jIdx = 0; renJ();
+  }));
+  buildJ(); renJ();
+
+  /* ==================== 第三部分：调度曲线 ==================== */
+  function drawCurve() {
+    const ttl = +$('c-ttl').value, rad = +$('c-rad').value, ov = +$('c-ov').value, max = 300;
+    $('c-ttl-lbl').textContent = ttl === 600 ? '10m+（如 90d）' : fmtDur(ttl);
+    $('c-rad-lbl').textContent = rad + 's'; $('c-ov-lbl').textContent = String(ov);
+    let delay, branch, landing, col = 'var(--ok)';
+    if (ttl === 0) { delay = rad; for (let i = 1; i < ov; i++) delay = Math.min(delay*2, max); branch = '超期指数退避（ttl == 0）'; landing = `第 ${ov} 次重试：${fmtDur(delay)} 后`; col = 'var(--warn)'; }
+    else if (ttl >= max) { delay = max; branch = '稳态轮询（ttl >= 5m）'; landing = `距轮换尚余 ${fmtDur(ttl-max)}`; col = 'var(--ink)'; }
+    else { delay = Math.min(ttl + rad, max); const diff = delay - ttl; branch = '精准窗口（ttl + readAfterRotation）'; landing = diff >= 0 ? `轮换后 +${diff}s 读取` : `轮换前 ${Math.abs(diff)}s（受 5m 上限截断）`; col = diff >= 0 ? 'var(--ok)' : 'var(--warn)'; }
+    $('c-branch').textContent = branch; $('c-delay').textContent = fmtDur(delay); $('c-landing').textContent = landing; $('c-landing').style.color = col;
+    const W = 740, H = 198, pL = 54, pR = 24, pT = 20, pB = 40;
+    const xOf = t => pL + (t/600)*(W-pL-pR), yOf = d => H - pB - (d/320)*(H-pT-pB);
+    let g = `<rect x="${xOf(0)}" y="${pT}" width="${xOf(300)-xOf(0)}" height="${H-pT-pB}" fill="var(--accb)" opacity=".6"/>`;
+    [0,100,200,300].forEach(d => g += `<line x1="${pL}" y1="${yOf(d)}" x2="${W-pR}" y2="${yOf(d)}" stroke="var(--line)" stroke-width="1"/><text x="${pL-8}" y="${yOf(d)+4}" text-anchor="end" font-size="12" fill="var(--mut)">${d===300?'5m':d+'s'}</text>`);
+    [0,150,300,450,600].forEach(t => g += `<text x="${xOf(t)}" y="${H-14}" text-anchor="middle" font-size="12" fill="var(--mut)">${t===0?'0s':t/60+'m'}${t===600?'+':''}</text>`);
+    g += `<text x="${(xOf(0)+xOf(300))/2}" y="${pT+16}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--acc)">精准窗口（ttl &lt; 5m）</text>`;
+    g += `<text x="${(xOf(300)+xOf(600))/2}" y="${pT+16}" text-anchor="middle" font-size="12" fill="var(--mut)">稳态 5 分钟轮询</text>`;
+    let pathD = ''; for (let t = 5; t <= 600; t += 5) { const d = Math.min(t < 300 ? t + rad : 300, 300); pathD += (t===5?'M':'L')+xOf(t).toFixed(1)+' '+yOf(d).toFixed(1)+' '; }
+    g += `<path d="${pathD}" fill="none" stroke="var(--acc)" stroke-width="2.5"/>`;
+    const cx = xOf(ttl), cy = yOf(delay);
+    g += `<line x1="${cx}" y1="${pT}" x2="${cx}" y2="${H-pB}" stroke="var(--ink)" stroke-dasharray="4 3" opacity=".45"/><circle cx="${cx}" cy="${cy}" r="6.5" fill="${ttl===0?'var(--warn)':'var(--acc)'}" stroke="var(--card)" stroke-width="2"/><text x="${Math.min(W-pR-4,Math.max(pL+4,cx))}" y="${Math.max(pT+32,cy-12)}" text-anchor="${cx>580?'end':cx<120?'start':'middle'}" font-size="12" font-weight="600" fill="var(--ink)">下次：${fmtDur(delay)}</text>`;
+    $('c-svg').innerHTML = g;
+  }
+  ['c-ttl','c-rad','c-ov'].forEach(id => $(id).addEventListener('input', drawCurve));
+  drawCurve();
+
+  /* ==================== 第三部分：8 个设计决策 ==================== */
+  const DECS = [
+    ['1. 在 ConfigData 阶段改写 Mode.ROTATE','动态','c-acc','启动后再注册 ROTATE 会留下第二条无人管理的 RENEW 租约。','VaultCredentialLocationResolver (@Order 0) 在读取 Vault 前就切换模式。','mode = !isStatic(...) && rotateOnLeaseExpiry ? Mode.ROTATE : Mode.RENEW;','SecretLeaseContainer 中永远只有 1 条租约。'],
+    ['2. 通过 BeanPostProcessor 在启动前包裹 Hikari','静态','c-ok','pool.isRunning() 为 true 后 Hikari 禁止调用 setDataSource()。','HikariRetryConfigurer 在 LOWEST_PRECEDENCE 检查未启动状态后完成包裹。','if (!pool.isRunning()) updater.enableAuthFailureRetry(...);','无感恢复 28P01，且不会提前触发连接池初始化。'],
+    ['3. 共享同一套 Binding + Updater 核心','核心','c-ok','在静态与动态代码里重复写连接池替换与事件逻辑极易产生漂移。','两套策略统一调用 DatabaseCredentialBinding.apply()。','if (prev.equals(next)) return false; updater.update(...); publishEvent(...);','自定义 updater 自动同时适用于静态与动态模式。'],
+    ['4. 登录锁之外异步通知 Token 监听器','Token','c-warn','AfterLoginEvent 在 SessionManager 的登录锁内部触发。','将 notifyListeners(Instant.now()) 投递到 vault-token-lifecycle 守护线程。','executor.execute(() -> notifyListeners(loginTime));','零死锁风险，且绝不暴露原始 VaultToken。'],
+    ['5. 单调递增 revision 保护定时取消','核心','c-acc','cancel(false) 无法打断已经在等待 synchronized(this) 的任务。','cancelPending() 递增 revision，任务拿锁后校验 revision == expected。','if (revision == expected) { pending = null; action.run(); }','过期回调安全退场，绝不会覆盖新调度。'],
+    ['6. 双层 28P01 惊群防护','静态','c-ok','50 个线程同时认证失败可能瞬时打爆 Vault。','先合并已刷新的 current，再用独立的 minRereadInterval (10s) 限流。','if (!current.pw.equals(usedPw)) return current;\nif (since < 10s) return null;','仅 1 条线程访问 Vault，其余 49 条直接复用新密码。'],
+    ['7. 剥离消息的脱敏堆栈','安全','c-bad','异常 message 有可能混入密码、连接串或 Vault 原始响应。','日志只打异常类名；sanitizedStackTrace() 只保留类名与栈帧。','trace.append(cause.getClass().getName()); // 仅栈帧','保留排障能力，同时杜绝秘钥泄漏到日志平台。'],
+    ['8. 隔离业务 @EventListener 异常','核心','c-warn','setCredentials() 成功后若监听器抛异常，容易被误判为轮换失败。','使用 try/catch(RuntimeException) 包裹 publisher.publishEvent()。','try { publisher.publishEvent(ev); } catch (RuntimeException ex) { log.error(...); }','监听器 Bug 绝不会引发重复换密或额外 Vault 请求。']
+  ];
+  $('dec-list').innerHTML = DECS.map(([t,tag,c,p,d,code,pay]) => `<details class="dec"><summary><span>${t}</span><span class="chip ${c}">${tag}</span></summary><div class="body"><div><strong style="color:var(--bad)">问题：</strong><span class="small">${p}</span></div><div><strong style="color:var(--acc)">设计：</strong><span class="small" style="color:var(--ink)">${d}</span></div><pre>${code}</pre><div><strong style="color:var(--ok)">收益：</strong><span class="small">${pay}</span></div></div></details>`).join('');
+  let allOpen = false;
+  $('dec-toggle-all').addEventListener('click', () => { allOpen = !allOpen; $('dec-toggle-all').textContent = allOpen?'全部收起':'全部展开'; document.querySelectorAll('#dec-list details').forEach(el => el.open = allOpen); });
+})();
+</script>
+</body>
+</html>
