@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>common-vault-starter: Two Presentations (Beginner + Deep Dive)</title>
+<meta name="claude:search" content="Two ready-to-deliver presentations on com.byteoasis:common-vault-starter: Track 1 (10-minute beginner talk with no Vault knowledge required plus 5 sequence diagrams and copyable Mermaid sources) and Track 2 (15-minute deep dive into how Spring Boot auto-configuration and the 7 Spring bean lifecycle gates are applied across the starter).">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#faf9f5,#262624);
+  --card:light-dark(#ffffff,#30302e);
+  --soft:light-dark(#f0eee6,#1f1e1d);
+  --ink:light-dark(#141413,#f5f4ee);
+  --mut:light-dark(#5e5d59,#b7b5a9);
+  --line:light-dark(rgba(20,20,19,.12),rgba(245,244,238,.14));
+  --line2:light-dark(rgba(20,20,19,.28),rgba(245,244,238,.32));
+  --acc:light-dark(#185fa5,#85b7eb);
+  --accb:light-dark(#e7f0fb,#172a40);
+  --ok:light-dark(#3b6d11,#97c459);
+  --okb:light-dark(#eaf3de,#1a3309);
+  --warn:light-dark(#854f0b,#ef9f27);
+  --warnb:light-dark(#faeeda,#3f2606);
+  --bad:light-dark(#a32d2d,#f09595);
+  --badb:light-dark(#fcebeb,#4c1717);
+  --pu:light-dark(#534ab7,#afa9ec);
+  --pub:light-dark(#eeedfe,#26215c);
+  --serif:"Source Serif 4",Georgia,serif;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:68px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.64 var(--sans);overflow-x:clip}
+a{color:var(--acc)}
+h1,h2,h3{font-family:var(--serif);font-weight:500;line-height:1.18;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,44px);margin:8px 0 12px}
+h2{font-size:clamp(24px,3.2vw,31px);margin-bottom:8px}
+h3{font-size:19px;margin:0 0 8px}
+h4{font-size:14.5px;font-weight:600;margin:0 0 6px}
+p{margin:0 0 10px;max-width:76ch}
+ul,ol{margin:0 0 10px;padding-left:20px;max-width:76ch}
+li{margin:3px 0}
+code,.mono{font-family:var(--mono);font-size:13px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--soft);border:0.5px solid var(--line);border-radius:8px;padding:12px 14px;margin:8px 0;font:12.5px/1.5 var(--mono);overflow-x:auto;white-space:pre}
+.lead{color:var(--mut);font-size:17px;max-width:68ch}
+.small{font-size:13.5px;color:var(--mut)}
+.tiny{font-size:12px;color:var(--mut)}
+nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);border-bottom:0.5px solid var(--line)}
+nav .navin{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:1100px;margin:0 auto;padding:8px 16px}
+nav .scroll{display:flex;gap:4px;overflow-x:auto;white-space:nowrap;flex:1;min-width:0}
+nav a{flex:none;color:var(--mut);text-decoration:none;font-size:13px;font-weight:500;padding:6px 10px;border-radius:8px}
+nav a:hover{background:var(--soft);color:var(--ink)}
+.modesw{flex:none;display:inline-flex;border:0.5px solid var(--line2);border-radius:999px;padding:2px;background:var(--soft)}
+.modesw button{border:0;background:transparent;color:var(--mut);padding:4px 10px;min-height:28px;font:600 12px var(--sans);border-radius:999px;cursor:pointer}
+.modesw button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+main{max-width:1100px;margin:0 auto;padding:0 18px 88px}
+header{padding:42px 0 24px}
+section.track{padding:44px 0 12px;border-top:0.5px solid var(--line)}
+.part-tag{display:inline-block;font:600 12px/1 var(--sans);letter-spacing:.05em;text-transform:uppercase;padding:5px 10px;border-radius:999px;margin-bottom:10px}
+.tag-t1{color:var(--ok);background:var(--okb)}
+.tag-t2{color:var(--acc);background:var(--accb)}
+.slide{background:var(--card);border:0.5px solid var(--line);border-radius:14px;padding:20px 22px;margin:16px 0}
+.slide-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-bottom:0.5px solid var(--line);padding-bottom:10px;margin-bottom:14px}
+.slide-num{font:600 12px var(--mono);color:var(--mut);background:var(--soft);padding:3px 9px;border-radius:999px}
+.slide-dur{font-size:12px;color:var(--mut)}
+.say{background:var(--soft);border-left:3px solid var(--acc);border-radius:0 8px 8px 0;padding:10px 14px;margin:12px 0 0;font-size:14px}
+.say.ok{border-color:var(--ok)}
+.say.warn{border-color:var(--warn)}
+.say.bad{border-color:var(--bad)}
+.takeaway{background:var(--accb);border:0.5px solid color-mix(in srgb,var(--acc) 30%,transparent);border-radius:12px;padding:16px 18px;margin:20px 0 8px;font-family:var(--serif);font-size:19px;line-height:1.4}
+.takeaway.ok{background:var(--okb);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.mini{background:var(--soft);border:0.5px solid var(--line);border-radius:10px;padding:12px 14px}
+.chip{display:inline-flex;align-items:center;font-size:12px;font-weight:500;padding:2px 9px;border-radius:999px}
+.c-ok{background:var(--okb);color:var(--ok)}
+.c-warn{background:var(--warnb);color:var(--warn)}
+.c-bad{background:var(--badb);color:var(--bad)}
+.c-acc{background:var(--accb);color:var(--acc)}
+.c-pu{background:var(--pub);color:var(--pu)}
+.scroll{overflow-x:auto}
+.seq-wrap{background:var(--soft);border:0.5px solid var(--line);border-radius:10px;padding:12px;margin:14px 0}
+.seq-svg{width:100%;height:auto;display:block}
+.seq-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.seq-head b{font-size:13.5px}
+details.mmd{margin-top:8px}
+details.mmd summary{cursor:pointer;font-size:12.5px;font-weight:500;color:var(--acc);display:inline-flex;align-items:center;gap:6px}
+.mmd-box{position:relative;margin-top:6px}
+.copy-btn{position:absolute;top:8px;right:8px;font:500 12px var(--sans);background:var(--card);color:var(--ink);border:0.5px solid var(--line2);border-radius:6px;padding:4px 10px;cursor:pointer}
+.copy-btn:hover{background:var(--accb);border-color:var(--acc)}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:8px 0}
+th,td{text-align:left;padding:9px 10px;border-bottom:0.5px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--mut);font-size:12.5px}
+.hidden{display:none!important}
+.gate-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin:12px 0}
+.gate{background:var(--soft);border:0.5px solid var(--line);border-radius:8px;padding:9px 11px;font-size:13px}
+.gate b{display:block;font-size:12px;color:var(--acc);margin-bottom:2px}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:16px 0 0}
+.links a{display:block;text-decoration:none;color:var(--ink);background:var(--card);border:0.5px solid var(--line);border-radius:10px;padding:12px 14px}
+.links a:hover{border-color:var(--acc)}
+.links b{display:block;font-size:14px;margin-bottom:2px}
+.links span{font-size:12.5px;color:var(--mut)}
+@media(max-width:720px){
+  nav{position:static}
+  .cards{grid-template-columns:minmax(0,1fr)}
+  .slide{padding:16px}
+  .stack thead{display:none}
+  .stack tr{display:grid;padding:10px 0;border-bottom:0.5px solid var(--line)}
+  .stack td{border:0;padding:2px 0}
+  .stack td::before{content:attr(data-l) ": ";color:var(--mut);font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<nav aria-label="Presentation sections">
+  <div class="navin">
+    <div class="scroll">
+      <a href="#top">Overview</a>
+      <a href="#track1">Track 1 · Beginner</a>
+      <a href="#diagrams">Sequence Diagrams</a>
+      <a href="#track2">Track 2 · Deep Dive</a>
+      <a href="#cheatsheet">Lifecycle Cheat Sheet</a>
+    </div>
+    <div class="modesw" role="group" aria-label="Filter track">
+      <button type="button" data-view="both" aria-pressed="true">Both</button>
+      <button type="button" data-view="t1" aria-pressed="false">Track 1</button>
+      <button type="button" data-view="t2" aria-pressed="false">Track 2</button>
+    </div>
+  </div>
+</nav>
+
+<main>
+<header id="top">
+  <p class="tiny">Presentation Scripts · 20 December 2026 · Source: <a href="https://github.com/byte-oasis/common-vault-starter">common-vault-starter</a></p>
+  <h1>Two presentations on <span class="mono" style="font-size:.82em">common-vault-starter</span></h1>
+  <p class="lead">One page holding two ready-to-deliver talks: a <strong>10-minute beginner presentation</strong> (assuming zero HashiCorp Vault background, with 5 sequence diagrams and copyable Mermaid sources), and a <strong>15-minute deep-dive code design talk</strong> showing exactly how Spring Boot auto-configuration and the bean lifecycle power every class.</p>
+
+  <div class="links">
+    <a href="#track1"><span class="chip c-ok">Track 1 · ~10 min</span><b>For beginners (no Vault needed)</b><span>Analogies, 8 spoken slides, 5 visual sequence diagrams + copyable Mermaid source</span></a>
+    <a href="#track2"><span class="chip c-acc">Track 2 · ~15 min</span><b>Deep dive: Spring &amp; code design</b><span>7 lifecycle gates, exact annotations, <code>static @Bean</code> post-processors, lock safety</span></a>
+    <a href="common-vault-starter.html"><span class="chip c-pu">Interactive Companion</span><b>Live 90-day simulator &amp; class map</b><span>Open alongside your talk for live clicking (<span style="color:var(--acc)">中文版</span> linked in top-right)</span></a>
+  </div>
+</header>
+
+<!-- ================================================================== -->
+<!-- TRACK 1: BEGINNER PRESENTATION                                     -->
+<!-- ================================================================== -->
+<section id="track1" class="track">
+  <span class="part-tag tag-t1">Track 1 · Beginner Presentation (~10 min)</span>
+  <h2>Explaining Vault &amp; the starter to someone new to Vault</h2>
+  <p class="small">Audience assumption: knows basic Spring Boot apps connect to a database, has <strong>never used HashiCorp Vault</strong>. Read each slide straight through, then walk through the sequence diagrams below.</p>
+
+  <article class="slide">
+    <div class="slide-head"><span class="slide-num">SLIDE 1</span><span class="slide-dur">~1 min</span></div>
+    <h3>Why can't we just put the DB password in <code>application.yml</code>?</h3>
+    <ul>
+      <li>Normally a Spring Boot app keeps its PostgreSQL username and password in a config file.</li>
+      <li>Anyone who sees the repo or server sees the password, and that password often stays unchanged for years.</li>
+      <li>Security policy wants passwords rotated regularly (for us: <strong>every 90 days</strong>) and never stored in code.</li>
+    </ul>
+    <div class="say ok"><strong>Analogy:</strong> Instead of taping your office key under the doormat, your app checks it out from a <strong>security front desk</strong>.</div>
+  </article>
+
+  <article class="slide">
+    <div class="slide-head"><span class="slide-num">SLIDE 2</span><span class="slide-dur">~1 min</span></div>
+    <h3>Meet HashiCorp Vault — the automated front desk</h3>
+    <ul>
+      <li><strong>Vault</strong> safely stores secrets — here, our PostgreSQL password.</li>
+      <li>With a <strong>static role</strong>, PostgreSQL keeps one fixed account (e.g., <code>app_user</code>) and Vault changes its password automatically every <strong>90 days</strong>.</li>
+      <li>Whenever the app asks <em>"what's the current password?"</em>, Vault returns the password <strong>plus a countdown (<code>ttl</code>)</strong> showing how many seconds remain until the next change.</li>
+      <li>To ask Vault anything, the app shows a temporary <strong>visitor badge (token)</strong>. We switched from a fragile one-time passcode (<code>secret-id</code>) to a <strong>client certificate (<code>CERT</code> auth)</strong> — like a company ID badge that can be scanned again and again.</li>
+    </ul>
+  </article>
+
+  <article class="slide">
+    <div class="slide-head"><span class="slide-num">SLIDE 3</span><span class="slide-dur">~1 min</span></div>
+    <h3>The catch: Spring Boot only asks once</h3>
+    <ul>
+      <li>Out of the box, Spring Cloud Vault fetches the password <strong>once at startup</strong> and hands it to <strong>HikariCP</strong> (our pool of database connections).</li>
+      <li>Everything works fine for 89 days, 23 hours, and 59 minutes.</li>
+      <li>On <strong>Day 90</strong>, Vault changes the password in PostgreSQL: existing open connections keep working for a while, but every <strong>new</strong> connection is rejected (<code>28P01</code> — wrong password) until a human restarts the app.</li>
+      <li>If an engineer rotates the password early during an incident, new logins break <em>immediately</em>.</li>
+    </ul>
+    <div class="say warn"><strong>One-sentence problem:</strong> <em>Vault rotates the lock; Spring Boot keeps trying the old key.</em></div>
+  </article>
+
+  <article class="slide">
+    <div class="slide-head"><span class="slide-num">SLIDE 4</span><span class="slide-dur">~1 min</span></div>
+    <h3>What a "starter" gives every team</h3>
+    <ul>
+      <li>Instead of every microservice team writing tricky refresh logic, we package the solution as one Maven dependency: <code>com.byteoasis:common-vault-starter</code> (Spring Boot 4.2, Spring Cloud 2026.0, Java 21).</li>
+      <li>Developers keep writing normal Spring Boot code — Spring wires everything automatically.</li>
+      <li>Verified end to end with Testcontainers against real <strong>Vault 1.20</strong> and <strong>PostgreSQL 17</strong>.</li>
+    </ul>
+  </article>
+
+  <article class="slide">
+    <div class="slide-head"><span class="slide-num">SLIDE 5</span><span class="slide-dur">~2 min</span></div>
+    <h3>Two safety nets keeping the password fresh</h3>
+    <div class="cards">
+      <div class="mini">
+        <h4>1. Smart alarm clock (planned 90-day rotation)</h4>
+        <ul class="small" style="margin:0">
+          <li>When <code>ttl &gt;= 5m</code>: polls gently every <strong>5 minutes</strong> (no fragile 90-day sleep timer).</li>
+          <li>Final 5 minutes: switches to <strong><code>ttl + 2s</code></strong> precision so it lands right after Vault rotates.</li>
+          <li>If Vault is slightly late (<code>ttl == 0</code>): backs off <code>2s → 4s → 8s…</code> up to <code>5m</code>.</li>
+        </ul>
+      </div>
+      <div class="mini">
+        <h4>2. Instant self-healing (surprise/manual rotation)</h4>
+        <ul class="small" style="margin:0">
+          <li>Next new DB login hits <code>28P01</code> → wrapper inside HikariCP re-reads Vault immediately and retries the login <strong>once</strong>.</li>
+          <li>Only retries physical connection creation — <strong>never SQL or writes</strong>.</li>
+          <li>50 concurrent failures? <strong>1</strong> calls Vault; 49 reuse the fresh password (plus a <code>10s</code> cooldown).</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <article class="slide">
+    <div class="slide-head"><span class="slide-num">SLIDE 6</span><span class="slide-dur">~1 min</span></div>
+    <h3>Zero-downtime password swap</h3>
+    <ol>
+      <li><strong>Atomic swap:</strong> Replaces username and password in HikariCP together (<code>setCredentials()</code> — never half-old, half-new).</li>
+      <li><strong>Gentle drain (<code>softEvictConnections()</code>):</strong> Idle connections close immediately and reopen with the new password; busy queries finish cleanly, then close on return.</li>
+      <li><strong>Safe event announcement (<code>DatabaseCredentialsRotatedEvent</code>):</strong> Shares metadata (never the password) for metrics and audits. Wrapped in <code>try/catch</code> so a buggy listener never breaks rotation.</li>
+    </ol>
+  </article>
+
+  <article class="slide">
+    <div class="slide-head"><span class="slide-num">SLIDE 7</span><span class="slide-dur">~1 min</span></div>
+    <h3>Keeping the "visitor badge" (Vault token) alive</h3>
+    <ul>
+      <li><strong>Survive brief network hiccups (<code>retainOnIoError</code>):</strong> By default, Spring drops the token on a single network error. The starter keeps it and retries on the next scheduled renewal.</li>
+      <li><strong>Re-login right away on expiry (<code>eagerRelogin</code>):</strong> When the token hits its max TTL, a background daemon thread logs back in immediately using the reusable client certificate — no waiting, no broken refresh later.</li>
+    </ul>
+  </article>
+
+  <article class="slide">
+    <div class="slide-head"><span class="slide-num">SLIDE 8</span><span class="slide-dur">~2 min</span></div>
+    <h3>Live demo &amp; honest limits</h3>
+    <p>Switch to the <strong>Live Simulator</strong> in <a href="common-vault-starter.html#runtime-sim">common-vault-starter.html</a> and click 4 buttons in order:</p>
+    <ol class="small">
+      <li><strong>Jump to T−5m 10s</strong> → watch <code>5m poll</code> switch to <code>ttl + 2s</code>, swap <code>pw-v1 → pw-v2</code>, and emit an event.</li>
+      <li><strong>Force Rotate in Vault</strong> → simulate an unexpected manual rotation (pool turns stale).</li>
+      <li><strong>5× Burst</strong> → Thread 1 catches <code>28P01</code> and fetches; Threads 2–5 reuse with 0 extra Vault calls.</li>
+      <li><strong>Token I/O Blip</strong> + <strong>Expire Vault Token</strong> → token survives the blip and re-logs in cleanly via certificate.</li>
+    </ol>
+    <div class="scroll mt1">
+      <table class="stack">
+        <thead><tr><th>Setting</th><th>Default</th><th>What it controls</th></tr></thead>
+        <tbody>
+          <tr><td data-l="Setting"><code>vault.credential.token.eager-relogin</code></td><td data-l="Default"><code>true</code></td><td data-l="What it controls">Re-login immediately when token expires/drops</td></tr>
+          <tr><td data-l="Setting"><code>vault.credential.token.retain-on-io-error</code></td><td data-l="Default"><code>true</code></td><td data-l="What it controls">Keep token on transient network blips</td></tr>
+          <tr><td data-l="Setting"><code>static-role.read-after-rotation</code></td><td data-l="Default"><code>2s</code></td><td data-l="What it controls">Buffer after rotation before reading</td></tr>
+          <tr><td data-l="Setting"><code>static-role.max-check-interval</code></td><td data-l="Default"><code>5m</code></td><td data-l="What it controls">Steady-state poll &amp; overdue backoff cap</td></tr>
+          <tr><td data-l="Setting"><code>static-role.retry-interval</code></td><td data-l="Default"><code>30s</code></td><td data-l="What it controls">Retry delay when Vault is unreachable</td></tr>
+          <tr><td data-l="Setting"><code>static-role.min-reread-interval</code></td><td data-l="Default"><code>10s</code></td><td data-l="What it controls">Cooldown for reactive <code>28P01</code> re-reads</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small" style="margin-top:8px"><strong>Still owned by the team:</strong> client TLS keystore (<code>client.p12</code>) is loaded once at startup — restart before the certificate expires. Single primary <code>DataSource</code> out of the box (custom <code>DatabaseCredentialUpdater</code> bean for multiple pools).</p>
+  </article>
+
+  <h3 id="diagrams" style="margin-top:34px;font-size:24px">Five sequence diagrams (offline SVG + copyable Mermaid)</h3>
+  <p class="small">Every diagram below renders natively offline as inline SVG. Expand <em>Mermaid source</em> under any diagram to copy it into Confluence, GitHub, or slides.</p>
+  <div id="seq-container"></div>
+
+  <div class="takeaway ok">“Teams add one dependency, keep writing normal Spring Boot code, and never get paged at 2 AM because a database password expired.”</div>
+</section>
+
+<!-- ================================================================== -->
+<!-- TRACK 2: DEEP-DIVE PRESENTATION                                    -->
+<!-- ================================================================== -->
+<section id="track2" class="track">
+  <span class="part-tag tag-t2">Track 2 · Deep Dive (~15 min)</span>
+  <h2>How Spring Boot auto-config &amp; bean lifecycle shape the starter</h2>
+  <p class="small">Audience assumption: knows <code>@Bean</code> and basic Spring Boot, wants to understand <strong>why each exact lifecycle hook was chosen</strong> in <code>common-vault-starter</code> and what breaks if you pick the wrong one.</p>
+
+  <article class="slide">
+    <div class="slide-head"><span class="slide-num">SLIDE 1</span><span class="slide-dur">~1 min</span></div>
+    <h3>The mental model: 7 lifecycle gates, 1 class per gate</h3>
+    <p class="small">The starter never fights Spring Boot's startup order — it places the smallest possible class at the exact gate where its precondition first becomes true.</p>
+    <div class="gate-list">
+      <div class="gate"><b>1. ConfigData (pre-context)</b><code>VaultCredentialLocationResolver</code> + <code>DatabaseRole</code></div>
+      <div class="gate"><b>2. Auto-config &amp; Conditions</b><code>VaultCredentialAutoConfiguration</code></div>
+      <div class="gate"><b>3. BeanPostProcessor (pre-start)</b><code>HikariRetryConfigurer</code> (<code>static @Bean</code>)</div>
+      <div class="gate"><b>4. @Bean construction</b><code>DatabaseCredentialBinding</code> + <code>HikariCredentialUpdater</code></div>
+      <div class="gate"><b>5. InitializingBean</b><code>StaticCredentialRefresher</code> / <code>DatabaseCredentialRotator</code></div>
+      <div class="gate"><b>6. SmartInitializingSingleton</b><code>VaultTokenLifecycleWatcher</code></div>
+      <div class="gate"><b>7. Runtime &amp; DisposableBean</b><code>apply()</code> + <code>RetryOnAuthFailureDS</code> / <code>destroy()</code></div>
+    </div>
+  </article>
+
+  <article class="slide">
+    <div class="slide-head"><span class="slide-num">SLIDE 2</span><span class="slide-dur">~2 min</span></div>
+    <h3>Gate 1: Before Spring beans exist (<code>ConfigDataLocationResolver</code>)</h3>
+    <ul>
+      <li>Spring Boot 3+/4.x keeps <strong>two</strong> SPI files: <code>META-INF/spring.factories</code> for pre-context hooks like <code>ConfigDataLocationResolver</code>, and <code>AutoConfiguration.imports</code> for normal <code>@AutoConfiguration</code> classes.</li>
+      <li>No container exists yet — <code>@Value</code> and <code>@Autowired</code> cannot be used; settings are read via <code>context.getBinder()</code>.</li>
+      <li><code>isResolvable()</code> matches only bare <code>vault:</code> / <code>vault://</code> so secondary imports like <code>vault://kv/my-app</code> pass through untouched.</li>
+      <li><code>DatabaseRole</code> rewrites dynamic roles to <code>Mode.ROTATE</code> and keeps static roles as <code>Mode.RENEW</code>.</li>
+    </ul>
+    <pre>@Order(0)
+public final class VaultCredentialLocationResolver extends VaultConfigDataLocationResolver {
+    public boolean isResolvable(ConfigDataLocationResolverContext ctx, ConfigDataLocation loc) {
+        return "vault:".equals(loc.getValue()) || "vault://".equals(loc.getValue());
+    }
+}</pre>
+    <div class="say warn"><strong>What breaks without Gate 1:</strong> Registering a rotating dynamic secret after startup leaves Spring's original <code>RENEW</code> lease alive — <strong>two competing leases</strong> for the same database!</div>
+  </article>
+
+  <article class="slide">
+    <div class="slide-head"><span class="slide-num">SLIDE 3</span><span class="slide-dur">~2.5 min</span></div>
+    <h3>Gate 2: Auto-configuration ordering &amp; custom <code>Condition</code>s</h3>
+    <pre>@AutoConfiguration(
+    after = VaultAutoConfiguration.class,
+    beforeName = "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration")
+@ConditionalOnClass(SessionManager.class)
+@ConditionalOnProperty(name = { "spring.cloud.vault.enabled", "vault.credential.enabled" },
+    havingValue = "true", matchIfMissing = true)
+@EnableConfigurationProperties(VaultCredentialProperties.class)</pre>
+    <ul>
+      <li><strong><code>beforeName</code> (String), not <code>before</code> (Class):</strong> avoids <code>NoClassDefFoundError</code> when JDBC isn't on the classpath (uses Boot 4.2's modularized package).</li>
+      <li><strong><code>proxyBeanMethods = false</code>:</strong> skips CGLIB proxying on nested <code>DatabaseConfiguration</code> / <code>HikariConfiguration</code> for faster boot.</li>
+      <li><strong>Mutual-exclusion Conditions:</strong> <code>DatabaseRole.Static</code>, <code>Dynamic</code>, and <code>StaticRetry</code> ensure exactly <strong>one</strong> strategy bean registers.</li>
+      <li><strong><code>@ConditionalOnMissingBean(DatabaseCredentialUpdater.class)</code>:</strong> backs off the whole Hikari setup if an app supplies its own updater bean.</li>
+      <li><strong><code>VaultCredentialProperties</code>:</strong> nested Java 21 <code>record</code> tree validating intervals (<code>&gt;= 1ms</code>) and key uniqueness at bind time.</li>
+    </ul>
+  </article>
+
+  <article class="slide">
+    <div class="slide-head"><span class="slide-num">SLIDE 4</span><span class="slide-dur">~3 min</span></div>
+    <h3>Gate 3: Wrapping someone else's bean before startup (<code>BeanPostProcessor</code>)</h3>
+    <p class="small">HikariCP forbids <code>pool.setDataSource(...)</code> once <code>pool.isRunning()</code> is <code>true</code> — and <code>DataSource</code> is created by Spring Boot, not by us.</p>
+    <pre>@Bean
+@Conditional(DatabaseRole.StaticRetry.class)
+static HikariRetryConfigurer hikariRetryConfigurer(ConfigurableListableBeanFactory bf) {
+    return new HikariRetryConfigurer(bf);
+}</pre>
+    <ul>
+      <li><strong>Why <code>static @Bean</code>?</strong> Spring instantiates <code>BeanPostProcessor</code>s very early. A non-static method forces premature creation of its enclosing <code>@Configuration</code> class, breaking post-processing on other beans.</li>
+      <li><strong><code>Ordered.LOWEST_PRECEDENCE</code>:</strong> sees the final wrapped <code>DataSource</code> before pool start.</li>
+      <li><strong>Multi-pool safety:</strong> <code>selectsPool()</code> + <code>noUnresolvedCompetitors()</code> refuse to wrap if an ambiguous <code>FactoryBean</code> exists; <code>refresherFor(pool)</code> verifies <code>selectedUpdater.manages(pool)</code>.</li>
+      <li><strong>Cycle-safe unwrapping:</strong> walks Spring's <code>DelegatingDataSource</code> chain with an <code>IdentityHashMap</code>, wrapping <code>DriverDataSource</code> only when <code>!pool.isRunning()</code>.</li>
+    </ul>
+  </article>
+
+  <article class="slide">
+    <div class="slide-head"><span class="slide-num">SLIDE 5</span><span class="slide-dur">~2 min</span></div>
+    <h3>Gates 4 &amp; 5: <code>@Bean</code> construction vs <code>InitializingBean</code></h3>
+    <div class="cards">
+      <div class="mini">
+        <h4>Gate 4 · <code>@Bean</code> creation (fail-fast &amp; baseline)</h4>
+        <ul class="small" style="margin:0">
+          <li><code>HikariCredentialUpdater</code> validates JDBC-URL pool with no competing credentials overrides, and runs <code>warnIfVaultSlowerThanPool()</code>.</li>
+          <li><code>DatabaseCredentialBinding</code> fetches the <strong>exact</strong> Vault <code>PropertySource</code> (never <code>env.getProperty(...)</code>) and applies the initial pair silently — no <code>RotatedEvent</code> on boot.</li>
+        </ul>
+      </div>
+      <div class="mini">
+        <h4>Gate 5 · <code>InitializingBean.afterPropertiesSet()</code></h4>
+        <ul class="small" style="margin:0">
+          <li><code>StaticCredentialRefresher</code> performs one fresh <code>vault.read()</code> (ConfigData's <code>ttl</code> is already slightly stale), starts its timer, and attaches <code>LeaseListener</code> if <code>SecretLeaseContainer</code> exists.</li>
+          <li><code>DatabaseCredentialRotator</code> validates <code>LeaseAwareVaultPropertySource</code> + <code>Mode.ROTATE</code>, then registers lease &amp; error listeners.</li>
+        </ul>
+      </div>
+    </div>
+  </article>
+
+  <article class="slide">
+    <div class="slide-head"><span class="slide-num">SLIDE 6</span><span class="slide-dur">~2 min</span></div>
+    <h3>Gate 6: Waiting for the whole context (<code>SmartInitializingSingleton</code>)</h3>
+    <pre>VaultTokenLifecycleWatcher vaultTokenLifecycleWatcher(
+    SessionManager manager,
+    ObjectProvider&lt;TokenChangeListener&gt; listeners,
+    VaultCredentialProperties properties) {
+    return new VaultTokenLifecycleWatcher(
+        manager, listeners.orderedStream().toList(), properties.token());
+}</pre>
+    <ul>
+      <li>Unlike <code>InitializingBean</code> (per bean), <code>afterSingletonsInstantiated()</code> fires <strong>once after all non-lazy singletons exist</strong>.</li>
+      <li><code>ObjectProvider&lt;TokenChangeListener&gt;</code> collects 0, 1, or N listeners cleanly in order without circular dependency risk.</li>
+      <li>Switches <code>LifecycleAwareSessionManagerSupport</code> to <code>LeaseStrategy.retainOnIoError()</code>, registers auth/error listeners, and stores the baseline token (if boot login failed, the first <code>AfterLoginEvent</code> becomes the baseline).</li>
+      <li><strong>Lock discipline:</strong> <code>AfterLoginEvent</code> runs inside Spring's login lock, so the watcher captures <code>Instant.now()</code> and dispatches listeners onto daemon thread <code>vault-token-lifecycle</code> — never passing raw token material.</li>
+    </ul>
+  </article>
+
+  <article class="slide">
+    <div class="slide-head"><span class="slide-num">SLIDE 7</span><span class="slide-dur">~2.5 min</span></div>
+    <h3>Gate 7: Runtime safety, concurrency &amp; <code>DisposableBean.destroy()</code></h3>
+    <ul>
+      <li><strong>Shared <code>DatabaseCredentialBinding.apply()</code>:</strong> skips unchanged pairs, calls atomic <code>updater.update()</code> first, updates <code>volatile current</code>, then publishes <code>DatabaseCredentialsRotatedEvent</code> inside <code>try/catch(RuntimeException)</code>.</li>
+      <li><strong>Monotonic <code>revision</code> guard in <code>CredentialMaintenance</code>:</strong> <code>ScheduledFuture.cancel(false)</code> cannot stop a task already blocked waiting for <code>synchronized(this)</code>; checking <code>revision == expected</code> turns late callbacks into no-ops.</li>
+      <li><strong>Message-free diagnostics:</strong> <code>sanitizedStackTrace(Throwable)</code> emits only class names and frames (cycle-safe via <code>IdentityHashMap</code>), stripping every message so secret fragments never leak into logs.</li>
+      <li><strong>Shutdown:</strong> <code>destroy()</code> cancels timers (bumping <code>revision</code>), unregisters Spring Vault listeners, marks <code>destroyed = true</code>, and calls <code>shutdownNow()</code> on daemon executors.</li>
+    </ul>
+    <pre>synchronized (this) {
+    if (revision == expected) {
+        pending = null;
+        action.run();
+    }
+}</pre>
+  </article>
+
+  <article id="cheatsheet" class="slide">
+    <div class="slide-head"><span class="slide-num">CHEAT SHEET</span><span class="slide-dur">Final slide</span></div>
+    <h3>Spring mechanism → Starter class → Why this hook?</h3>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Spring Mechanism</th><th>Starter Class</th><th>Why <em>this</em> hook?</th></tr></thead>
+        <tbody>
+          <tr><td data-l="Spring Mechanism"><code>ConfigDataLocationResolver</code></td><td data-l="Starter Class"><code>VaultCredentialLocationResolver</code></td><td data-l="Why this hook?">Must set <code>Mode.ROTATE</code> before Vault is read (prevents double lease)</td></tr>
+          <tr><td data-l="Spring Mechanism"><code>@AutoConfiguration(after, beforeName)</code></td><td data-l="Starter Class"><code>VaultCredentialAutoConfiguration</code></td><td data-l="Why this hook?">Strict <code>Vault → Starter → JDBC</code> order without hard JDBC dependency</td></tr>
+          <tr><td data-l="Spring Mechanism">Custom <code>Condition</code>s</td><td data-l="Starter Class"><code>DatabaseRole.Static / Dynamic / StaticRetry</code></td><td data-l="Why this hook?">Guarantees mutually exclusive strategy registration</td></tr>
+          <tr><td data-l="Spring Mechanism"><code>static @Bean</code> <code>BeanPostProcessor</code></td><td data-l="Starter Class"><code>HikariRetryConfigurer</code></td><td data-l="Why this hook?">Wraps <code>DriverDS</code> before <code>pool.isRunning()</code>, without early init</td></tr>
+          <tr><td data-l="Spring Mechanism"><code>@Bean</code> constructor</td><td data-l="Starter Class"><code>Binding</code> / <code>HikariCredentialUpdater</code></td><td data-l="Why this hook?">Exact <code>PropertySource</code> check, silent initial apply, timeout warning</td></tr>
+          <tr><td data-l="Spring Mechanism"><code>InitializingBean</code></td><td data-l="Starter Class"><code>StaticRefresher</code> / <code>DynamicRotator</code></td><td data-l="Why this hook?">Fresh <code>ttl</code> read &amp; listener attachment once own deps exist</td></tr>
+          <tr><td data-l="Spring Mechanism"><code>SmartInitializingSingleton</code> + <code>ObjectProvider</code></td><td data-l="Starter Class"><code>VaultTokenLifecycleWatcher</code></td><td data-l="Why this hook?">Wait for all singletons/listeners before hooking token lifecycle</td></tr>
+          <tr><td data-l="Spring Mechanism"><code>ApplicationEventPublisher</code></td><td data-l="Starter Class"><code>DatabaseCredentialBinding.apply()</code></td><td data-l="Why this hook?">Decoupled, password-free, exception-isolated rotation events</td></tr>
+          <tr><td data-l="Spring Mechanism"><code>DisposableBean</code></td><td data-l="Starter Class"><code>CredentialMaintenance</code> / <code>TokenWatcher</code></td><td data-l="Why this hook?">Cancel timers with <code>revision</code>, detach listeners, stop executors</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <div class="takeaway">“Spring Boot starters feel like magic only until you see that every single class is just picking the right lifecycle gate — so nothing runs too early, nothing runs twice, and nothing holds a lock it shouldn't.”</div>
+</section>
+</main>
+
+<script>
+(() => {
+  /* ---------------- Track filter ---------------- */
+  const t1 = document.getElementById('track1'), t2 = document.getElementById('track2');
+  document.querySelectorAll('.modesw button').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('.modesw button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    const v = btn.dataset.view;
+    t1.classList.toggle('hidden', v === 't2');
+    t2.classList.toggle('hidden', v === 't1');
+  }));
+
+  /* ---------------- Lightweight Inline SVG Sequence Renderer ---------------- */
+  const DIAGRAMS = [
+    {
+      title: '1. App Startup: How everything gets wired before traffic arrives',
+      actors: ['Boot', 'LocResolver', 'AutoCfg/BPP', 'Binding', 'Refresher', 'TokenWatch', 'HikariPool', 'Vault'],
+      steps: [
+        { f:0, t:1, l:'Load ConfigData (vault://)', c:'acc' },
+        { n:[1,1], l:'Keep Mode.RENEW for static; kv:// passes through' },
+        { f:1, t:7, l:'CERT login (client.p12) → T1', c:'acc' },
+        { f:1, t:7, l:'Read static-creds → pw-v1, ttl (~90d)', c:'ok' },
+        { f:0, t:2, l:'AutoConfig + static BPP (LOWEST)', c:'acc' },
+        { f:2, t:6, l:'!isRunning() → wrap DriverDS', c:'ok' },
+        { f:2, t:3, l:'Exact Vault PropertySource', c:'acc' },
+        { f:3, t:6, l:'Apply pw-v1 silently (no event)', c:'ok' },
+        { f:0, t:4, l:'afterPropertiesSet()', c:'acc' },
+        { f:4, t:7, l:'Fresh read static-creds (new ttl)', c:'acc' },
+        { f:0, t:5, l:'afterSingletonsInstantiated()', c:'acc' },
+        { f:5, t:7, l:'Enable retainOnIoError & baseline T1', c:'ok' }
+      ],
+      mmd: `sequenceDiagram
+    autonumber
+    participant Boot as "Spring Boot Startup"
+    participant Loc as "VaultCredentialLocationResolver (@Order 0)"
+    participant BPP as "HikariRetryConfigurer (BeanPostProcessor)"
+    participant Auto as "VaultCredentialAutoConfiguration"
+    participant Bind as "DatabaseCredentialBinding"
+    participant Ref as "StaticCredentialRefresher"
+    participant Tok as "VaultTokenLifecycleWatcher"
+    participant Pool as "HikariDataSource"
+    participant Vault as "HashiCorp Vault"
+
+    Boot->>Loc: Load ConfigData (spring.factories) for vault://
+    Loc->>Vault: CERT login (mTLS client.p12)
+    Vault-->>Loc: Initial token T1
+    Loc->>Vault: Read database/static-creds/app-static
+    Vault-->>Loc: username, password (pw-v1), ttl (~90d)
+    Boot->>Auto: Run AutoConfiguration (after Vault, before JDBC)
+    Auto->>BPP: Register BeanPostProcessor (LOWEST_PRECEDENCE)
+    BPP->>Pool: Wrap DriverDataSource in RetryOnAuthFailureDataSource
+    Auto->>Bind: Create Binding from exact Vault PropertySource
+    Bind->>Pool: Apply pw-v1 atomically (no RotatedEvent on startup)
+    Boot->>Ref: InitializingBean.afterPropertiesSet()
+    Ref->>Vault: Fresh read static-creds/app-static
+    Boot->>Tok: SmartInitializingSingleton.afterSingletonsInstantiated()
+    Tok->>Vault: Enable retainOnIoError & save baseline T1`
+    },
+    {
+      title: '2. Planned 90-day scheduled rotation (zero-downtime swap)',
+      actors: ['Timer', 'Refresher', 'Vault', 'PostgreSQL', 'Binding', 'HikariPool', 'App Listener'],
+      steps: [
+        { fr:{ from:0, to:4, label:'loop: while ttl >= 5m (steady poll)' } },
+        { f:0, t:1, l:'Wake up every 5m', c:'acc' },
+        { f:1, t:2, l:'GET static-creds/app-static', c:'acc' },
+        { f:2, t:1, l:'pw-v1, remaining ttl', r:1 },
+        { f:1, t:4, l:'apply(pw-v1) → unchanged, skip', c:'mut' },
+        { n:[0,2], l:'Final 5 min: schedule exact ttl + 2s' },
+        { f:2, t:3, l:'Day 90: ALTER ROLE → pw-v2', c:'warn' },
+        { f:0, t:1, l:'Wake at ttl + 2s', c:'acc' },
+        { f:1, t:2, l:'GET static-creds → pw-v2, ttl ~90d', c:'ok' },
+        { f:1, t:4, l:'apply(pw-v2, leaseId=null)', c:'ok' },
+        { f:4, t:5, l:'setCredentials(pw-v2) + softEvict()', c:'ok' },
+        { f:4, t:6, l:'RotatedEvent (try/catch, no pw)', c:'ok' },
+        { f:1, t:0, l:'Reset schedule to 5m poll', c:'acc' }
+      ],
+      mmd: `sequenceDiagram
+    autonumber
+    participant Timer as "vault-database-credentials"
+    participant Ref as "StaticCredentialRefresher"
+    participant Vault as "HashiCorp Vault"
+    participant PG as "PostgreSQL"
+    participant Bind as "DatabaseCredentialBinding"
+    participant Pool as "HikariCP Pool"
+    participant App as "App @EventListener"
+
+    loop While ttl >= 5m
+        Timer->>Ref: Wake up every 5m
+        Ref->>Vault: GET database/static-creds/app-static
+        Vault-->>Ref: pw-v1, remaining ttl
+        Ref->>Bind: apply(pw-v1) -> unchanged, skip
+    end
+    Vault->>PG: Day 90: ALTER ROLE app_user PASSWORD pw-v2
+    Timer->>Ref: Wake up at ttl + 2s
+    Ref->>Vault: GET database/static-creds/app-static
+    Vault-->>Ref: pw-v2, fresh ttl (~90d)
+    Ref->>Bind: apply(pw-v2, leaseId=null, ttl, "scheduled check")
+    Bind->>Pool: setCredentials(pw-v2) + softEvictConnections()
+    Bind->>App: publishEvent(DatabaseCredentialsRotatedEvent)
+    Ref->>Timer: Reset schedule back to 5m poll`
+    },
+    {
+      title: '3. Surprise / manual rotation & 5× burst (28P01 self-healing)',
+      actors: ['Thread 1', 'Threads 2-5', 'RetryDS', 'PostgreSQL', 'Refresher', 'Vault', 'HikariPool'],
+      steps: [
+        { n:[3,5], l:'Operator manually rotates PG → pw-v2 at Day 30' },
+        { f:0, t:2, l:'getConnection(pw-v1)', c:'acc' },
+        { f:1, t:2, l:'4 concurrent getConnection(pw-v1)', c:'acc' },
+        { f:2, t:3, l:'Login pw-v1 → SQLState 28P01', c:'bad' },
+        { f:2, t:4, l:'T1 enters sync refreshAfterAuthFailure()', c:'warn' },
+        { n:[4,4], l:'Check current==pw-v1 & cooldown>=10s' },
+        { f:4, t:5, l:'GET static-creds → pw-v2', c:'ok' },
+        { f:4, t:6, l:'setCredentials(pw-v2) + softEvict()', c:'ok' },
+        { f:4, t:2, l:'Return fresh pw-v2 (T1)', r:1, c:'ok' },
+        { f:2, t:3, l:'T1 retries login ONCE (pw-v2) → OK', c:'ok' },
+        { f:2, t:4, l:'T2-5 enter lock: current already pw-v2', c:'ok' },
+        { f:4, t:2, l:'Coalesced! 0 extra Vault calls', r:1, c:'ok' },
+        { f:2, t:3, l:'T2-5 retry ONCE (pw-v2) → OK', c:'ok' }
+      ],
+      mmd: `sequenceDiagram
+    autonumber
+    participant T1 as "Thread 1"
+    participant T2 as "Threads 2-5"
+    participant Retry as "RetryOnAuthFailureDataSource"
+    participant PG as "PostgreSQL (pw-v2)"
+    participant Ref as "StaticCredentialRefresher"
+    participant Vault as "HashiCorp Vault"
+    participant Pool as "HikariCP Pool"
+
+    par 5 simultaneous requests
+        T1->>Retry: getConnection(app_user, pw-v1)
+    and
+        T2->>Retry: getConnection(app_user, pw-v1)
+    end
+    Retry->>PG: Login pw-v1
+    PG-->>Retry: SQLException (SQLState 28P01)
+    Retry->>Ref: T1 enters synchronized refreshAfterAuthFailure(pw-v1)
+    Ref->>Vault: GET database/static-creds/app-static
+    Vault-->>Ref: pw-v2, fresh ttl
+    Ref->>Pool: setCredentials(pw-v2) + softEvictConnections()
+    Ref-->>Retry: fresh pw-v2
+    Retry->>PG: Retry physical login ONCE with pw-v2 -> OK
+    Retry->>Ref: T2-5 enter lock -> already pw-v2 (coalesced, 0 Vault calls!)
+    Retry->>PG: T2-5 retry physical login ONCE -> OK`
+    },
+    {
+      title: '4. Keeping the Vault token alive (I/O blip vs max TTL)',
+      actors: ['SessionMgr', 'TokenWatch', 'DaemonExec', 'Vault', 'Listeners'],
+      steps: [
+        { n:[0,3], l:'Case A — Brief network blip during token renewal' },
+        { f:0, t:3, l:'POST auth/token/renew-self (T1)', c:'acc' },
+        { f:3, t:0, l:'I/O timeout / reset', r:1, c:'bad' },
+        { f:0, t:1, l:'LoginTokenRenewalFailedEvent', c:'warn' },
+        { n:[1,1], l:'retainOnIoError → KEEP T1, retry later' },
+        { n:[0,3], l:'Case B — Token hits max TTL (or refused)' },
+        { f:0, t:1, l:'LoginTokenExpiredEvent', c:'bad' },
+        { f:1, t:2, l:'Dispatch relogin() (reloginPending guard)', c:'acc' },
+        { f:2, t:0, l:'manager.getSessionToken()', c:'acc' },
+        { f:0, t:3, l:'CERT login → fresh T2', c:'ok' },
+        { f:0, t:1, l:'AfterLoginEvent (T2) [in login lock!]', c:'warn' },
+        { f:1, t:2, l:'Async fan-out with Instant only (no token)', c:'ok' },
+        { f:2, t:4, l:'onTokenChanged(loginTime)', c:'ok' }
+      ],
+      mmd: `sequenceDiagram
+    autonumber
+    participant SM as "SessionManager"
+    participant Watch as "VaultTokenLifecycleWatcher"
+    participant Exec as "vault-token-lifecycle (daemon)"
+    participant Vault as "HashiCorp Vault"
+    participant List as "TokenChangeListener(s)"
+
+    SM->>Vault: POST auth/token/renew-self (T1)
+    Vault--xSM: I/O timeout
+    SM->>Watch: LoginTokenRenewalFailedEvent
+    Note over Watch: retainOnIoError keeps T1 in memory
+    SM->>Watch: LoginTokenExpiredEvent (max TTL)
+    Watch->>Exec: Dispatch relogin() asynchronously
+    Exec->>SM: manager.getSessionToken()
+    SM->>Vault: CERT login (client.p12)
+    Vault-->>SM: Fresh token T2
+    SM->>Watch: AfterLoginEvent (T2) [inside login lock!]
+    Watch->>Exec: notifyListeners(Instant.now()) off lock
+    Exec->>List: onTokenChanged(loginTime)`
+    },
+    {
+      title: '5. Bonus: How dynamic roles differ (one glance)',
+      actors: ['LocResolver', 'LeaseContainer', 'DynamicRotator', 'TokenWatch', 'HikariPool'],
+      steps: [
+        { f:0, t:1, l:'Set Mode.ROTATE in ConfigData (1 lease!)', c:'acc' },
+        { f:1, t:2, l:'SecretLeaseCreatedEvent (v-1, L1)', c:'ok' },
+        { n:[1,1], l:'Renews L1 until max_ttl' },
+        { f:1, t:2, l:'Max TTL → rotate → (v-2, L2)', c:'warn' },
+        { f:2, t:4, l:'setCredentials(v-2) + softEvict()', c:'ok' },
+        { f:3, t:2, l:'onTokenChanged(loginTime)', c:'acc' },
+        { f:2, t:1, l:'If lastRead < loginTime: rotate(secret)', c:'acc' },
+        { f:1, t:2, l:'New ephemeral v-3, lease L3 (on T2)', c:'ok' },
+        { f:2, t:4, l:'setCredentials(v-3) + softEvict()', c:'ok' }
+      ],
+      mmd: `sequenceDiagram
+    autonumber
+    participant Loc as "LocationResolver (@Order 0)"
+    participant SLC as "SecretLeaseContainer"
+    participant Rot as "DatabaseCredentialRotator"
+    participant Tok as "TokenWatcher"
+    participant Pool as "HikariCP Pool"
+
+    Loc->>SLC: Set Mode.ROTATE during ConfigData (only 1 lease!)
+    SLC->>Rot: SecretLeaseCreatedEvent (v-1, lease L1)
+    SLC->>Rot: Max TTL -> rotates -> (v-2, lease L2)
+    Rot->>Pool: Atomic setCredentials(v-2) + softEvictConnections()
+    Tok->>Rot: onTokenChanged(loginTime)
+    alt lastRead < loginTime
+        Rot->>SLC: container.rotate(secret)
+        SLC-->>Rot: New user v-3, lease L3 (owned by new token)
+        Rot->>Pool: Atomic setCredentials(v-3) + softEvictConnections()
+    end`
+    }
+  ];
+
+  const colMap = { acc:'var(--acc)', ok:'var(--ok)', warn:'var(--warn)', bad:'var(--bad)', mut:'var(--mut)' };
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  function renderSeq(d, idx) {
+    const n = d.actors.length, gap = Math.max(106, Math.floor(820 / n)), W = Math.max(760, n * gap + 40);
+    const xOf = i => 20 + gap / 2 + i * gap;
+    const topY = 50, rowH = 34;
+    let y = topY + 20, body = '', defs = '';
+    ['acc','ok','warn','bad','mut'].forEach(k => {
+      defs += `<marker id="sq-${idx}-${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1.5L9 5 1 8.5z" fill="${colMap[k]}"/></marker>`;
+    });
+
+    d.steps.forEach((s, si) => {
+      if (s.fr) {
+        const fx = xOf(s.fr.from) - gap * 0.42, fw = (s.fr.to - s.fr.from) * gap + gap * 0.84;
+        body += `<rect x="${fx}" y="${y-10}" width="${fw}" height="18" rx="4" fill="var(--accb)" stroke="var(--acc)" stroke-width="0.9"/>`;
+        body += `<text x="${fx+8}" y="${y+3}" font-size="12" font-weight="600" fill="var(--acc)">${esc(s.fr.label)}</text>`;
+        y += 22; return;
+      }
+      if (s.n) {
+        const x1 = xOf(s.n[0]) - gap * 0.42, x2 = xOf(s.n[1]) + gap * 0.42, bw = Math.max(210, x2 - x1), bx = (xOf(s.n[0])+xOf(s.n[1]))/2 - bw/2;
+        body += `<rect x="${bx}" y="${y-12}" width="${bw}" height="24" rx="5" fill="var(--warnb)" stroke="var(--warn)" stroke-width="0.9"/>`;
+        body += `<text x="${bx+bw/2}" y="${y+4}" text-anchor="middle" font-size="12" fill="var(--ink)">${esc(s.l)}</text>`;
+        y += 30; return;
+      }
+      const x1 = xOf(s.f), x2 = xOf(s.t), c = s.c || 'acc', dash = s.r ? ' stroke-dasharray="5 3"' : '';
+      body += `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${colMap[c]}" stroke-width="1.8"${dash} marker-end="url(#sq-${idx}-${c})"/>`;
+      const mx = (x1 + x2) / 2;
+      body += `<rect x="${mx - Math.min(180, s.l.length*3.6 + 8)}" y="${y-20}" width="${Math.min(360, s.l.length*7.2 + 16)}" height="16" rx="3" fill="var(--soft)" opacity=".92"/>`;
+      body += `<text x="${mx}" y="${y-8}" text-anchor="middle" font-size="12" fill="var(--ink)">${esc(s.l)}</text>`;
+      y += rowH;
+    });
+    const H = y + 16;
+    let lines = '', heads = '';
+    d.actors.forEach((a, i) => {
+      const x = xOf(i), bw = Math.min(gap - 10, 128);
+      lines += `<line x1="${x}" y1="${topY}" x2="${x}" y2="${H-10}" stroke="var(--line2)" stroke-width="1" stroke-dasharray="3 4"/>`;
+      heads += `<rect x="${x-bw/2}" y="12" width="${bw}" height="32" rx="7" fill="var(--card)" stroke="var(--line2)" stroke-width="1.2"/>`;
+      heads += `<text x="${x}" y="32" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${esc(a)}</text>`;
+    });
+    return `<div class="seq-wrap">
+      <div class="seq-head"><b>${esc(d.title)}</b></div>
+      <div class="scroll"><svg class="seq-svg" viewBox="0 0 ${W} ${H}" style="min-width:${Math.min(W,700)}px" role="img" aria-label="${esc(d.title)}"><defs>${defs}</defs>${lines}${body}${heads}</svg></div>
+      <details class="mmd"><summary>Mermaid source</summary><div class="mmd-box"><button type="button" class="copy-btn" data-copy="${idx}">Copy</button><pre>${esc(d.mmd)}</pre></div></details>
+    </div>`;
+  }
+
+  const box = document.getElementById('seq-container');
+  box.innerHTML = DIAGRAMS.map((d, i) => renderSeq(d, i)).join('');
+  box.querySelectorAll('.copy-btn').forEach(btn => btn.addEventListener('click', async () => {
+    const txt = DIAGRAMS[+btn.dataset.copy].mmd;
+    try { await navigator.clipboard.writeText(txt); btn.textContent = 'Copied!'; }
+    catch { btn.textContent = 'Select & copy'; }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
+  }));
+})();
+</script>
+</body>
+</html>
