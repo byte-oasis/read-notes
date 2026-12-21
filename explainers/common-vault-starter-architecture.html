@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>common-vault-starter architecture</title>
+<meta name="description" content="Architecture document for com.byteoasis:common-vault-starter (Spring Boot 4.2, Java 21): components, startup wiring, token / static-role / dynamic-role runtime flows, threading model, configuration, failure modes, security, six ADRs, testing and open risks.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#faf9f5,#262624);
+  --card:light-dark(#ffffff,#30302e);
+  --soft:light-dark(#f0eee6,#1f1e1d);
+  --ink:light-dark(#141413,#f5f4ee);
+  --mut:light-dark(#5e5d59,#b7b5a9);
+  --line:light-dark(rgba(20,20,19,.12),rgba(245,244,238,.14));
+  --line2:light-dark(rgba(20,20,19,.28),rgba(245,244,238,.32));
+  --acc:light-dark(#185fa5,#85b7eb);
+  --accb:light-dark(#e7f0fb,#172a40);
+  --serif:"Source Serif 4",Georgia,serif;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  /* tokens used inside the diagrams */
+  --cds-text-primary:var(--ink);
+  --cds-text-secondary:var(--mut);
+  --cds-chart-axis:light-dark(#a8a69c,#6f6d66);
+  --cds-chart-categorical-1:var(--acc);
+  --cds-chart-reference-tint:var(--soft);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.65 var(--sans);overflow-x:clip}
+a{color:var(--acc)}
+.wrap{max-width:860px;margin:0 auto;padding:40px 22px 80px}
+h1,h2,h3{font-family:var(--serif);font-weight:500;line-height:1.18;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,44px);margin:8px 0 10px}
+h2{font-size:clamp(23px,3.4vw,30px);margin:56px 0 14px;padding-top:20px;border-top:1px solid var(--line)}
+h3{font-size:20px;margin:30px 0 8px}
+.kicker{font:600 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
+.byline{color:var(--mut);font-size:14px;margin:0 0 24px}
+nav.toc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:0 0 8px}
+nav.toc strong{font:600 13px var(--sans);color:var(--mut)}
+nav.toc ol{margin:8px 0 0;padding-left:20px;columns:2;column-gap:28px;font-size:14.5px}
+@media (max-width:620px){nav.toc ol{columns:1}}
+p,ul,ol{margin:0 0 14px}
+li>p{margin:0 0 6px}
+code{font:13.5px/1.4 var(--mono);background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+h3 code{font-size:.85em}
+.table-wrap{overflow-x:auto;margin:6px 0 18px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.5}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:600;background:var(--soft)}
+tr:last-child td{border-bottom:0}
+td code{font-size:12.5px}
+figure.diagram{margin:22px 0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+figure.diagram svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+figure.diagram figcaption{color:var(--mut);font-size:13px;text-align:center;margin-top:6px}
+footer{margin-top:56px;color:var(--mut);font-size:13.5px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header>
+<div class="kicker">Architecture · common-vault-starter</div>
+<h1>common-vault-starter architecture</h1>
+<p class="byline"><time datetime="2026-12-21">21 December 2026</time> · Status: Draft · Version 0.1.0-SNAPSHOT (commit 17e6c65)</p>
+<nav class="toc" aria-label="Contents"><strong>Contents</strong><ol><li><a href="#overview">Overview</a></li><li><a href="#context-and-constraints">Context and constraints</a></li><li><a href="#component-architecture">Component architecture</a></li><li><a href="#startup-wiring">Startup wiring</a></li><li><a href="#runtime-flows">Runtime flows</a></li><li><a href="#threading-and-concurrency-model">Threading and concurrency model</a></li><li><a href="#configuration-reference">Configuration reference</a></li><li><a href="#failure-modes-and-resilience">Failure modes and resilience</a></li><li><a href="#security-considerations">Security considerations</a></li><li><a href="#key-design-decisions">Key design decisions</a></li><li><a href="#testing-strategy">Testing strategy</a></li><li><a href="#risks-limitations-and-open-questions">Risks, limitations and open questions</a></li></ol></nav>
+</header>
+<article>
+<h2 id="overview">Overview</h2>
+<p>common-vault-starter is a Spring Boot 4.2 / Java 21 auto-configuration library that keeps an application's Vault login token and its Vault-issued database credentials valid for the life of the process, and swaps new credentials into a running HikariCP pool without restarting it or dropping in-flight work.</p>
+<p>It sits on top of Spring Vault and Spring Cloud Vault rather than replacing them. Spring Vault still logs in, renews tokens and manages leases; the starter adds the decisions those libraries leave to the application: when to log in again, when to re-read or rotate credentials, and how to push them into the pool.</p>
+<p><strong>In scope</strong></p>
+<ul>
+<li>Vault login token: eager re-login after Spring Vault drops a token, and token retention on network errors.</li>
+<li>Exactly one database role per application, either a Vault <strong>static role</strong> (<code>static-creds/&lt;role&gt;</code>, password rotated by Vault) or a <strong>dynamic role</strong> (<code>creds/&lt;role&gt;</code>, a new user per lease).</li>
+<li>Applying credentials to HikariCP, or to any target through a <code>DatabaseCredentialUpdater</code> bean.</li>
+<li>A one-shot retry of a refused physical login (SQLSTATE class 28) for static roles.</li>
+<li>A <code>DatabaseCredentialsRotatedEvent</code> after every successful change.</li>
+</ul>
+<p><strong>Out of scope</strong></p>
+<ul>
+<li>Multiple database roles or multiple pools per application.</li>
+<li>Connection pools other than HikariCP (supported only through a custom <code>DatabaseCredentialUpdater</code>).</li>
+<li>Retrying SQL statements or transactions; only the physical login is retried.</li>
+<li>KV secrets and other Vault backends, which Spring Cloud Vault already handles. Extra imports such as <code>vault://kv/my-app</code> are left untouched.</li>
+</ul>
+<h2 id="context-and-constraints">Context and constraints</h2>
+<p>Out of the box, Spring Cloud Vault fetches database credentials once during <code>spring.config.import</code>, and Spring Vault renews leases. Neither one updates the <code>DataSource</code> when the credentials change. The starter closes that gap within the limits below.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Constraint</th>
+<th>Effect on the design</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Spring Boot 4.2.0, Spring Cloud 2026.0.0, Java 21</td>
+<td>Uses Boot 4 package layout (<code>org.springframework.boot.jdbc.autoconfigure</code>), records, <code>Thread.ofPlatform()</code> factories and pattern matching</td>
+</tr>
+<tr>
+<td>Spring Vault owns login, renewal and leases</td>
+<td>The starter only listens to Spring Vault events and calls its public APIs; it never calls Vault's auth endpoints itself</td>
+</tr>
+<tr>
+<td>Lease mode is fixed when ConfigData first reads the role</td>
+<td>Dynamic roles must be switched to ROTATE inside a <code>ConfigDataLocationResolver</code>, before the secret is requested</td>
+</tr>
+<tr>
+<td>Static roles have no renewable lease</td>
+<td>A separate refresher polls <code>static-creds/&lt;role&gt;</code> using the <code>ttl</code> Vault returns</td>
+</tr>
+<tr>
+<td>HikariCP reads credentials on each new physical connection</td>
+<td>Credentials can be changed live through <code>HikariConfigMXBean.setCredentials</code> plus <code>softEvictConnections</code></td>
+</tr>
+<tr>
+<td>Secrets must never reach logs</td>
+<td>Logs carry exception class names only; stack traces are sanitised of messages; <code>DatabaseCredentials.toString()</code> is redacted</td>
+</tr>
+<tr>
+<td>Starter POM overrides (Jackson 3.2.4, BouncyCastle 1.87) apply only to this build</td>
+<td>Consuming apps must pin those versions themselves</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="component-architecture">Component architecture</h2>
+<p>The starter is four packages of auto-configured beans between Spring Vault and HikariCP. Spring Vault keeps talking to Vault; the starter listens to its events and routes every credential change through one binding.</p>
+<figure class="diagram"><svg viewBox="0 0 760 688" role="img" aria-label="Spring Vault fetches; the starter decides when and swaps the pair into Hikari" font-size="13"><defs><marker id="arch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--cds-chart-axis)"></path></marker></defs><text x="24" y="34" font-size="15" font-weight="600" fill="var(--cds-text-primary)">Spring Vault fetches; the starter decides when and swaps the pair into Hikari</text><g><rect x="24" y="56" width="220" height="88" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="40" y="80" font-weight="600" fill="var(--cds-text-primary)">Vault server</text><text x="40" y="96" font-size="11.5" fill="var(--cds-text-secondary)">Cert login, token renewal</text><text x="40" y="112" font-size="11.5" fill="var(--cds-text-secondary)">static-creds and creds paths</text></g><g><rect x="268" y="56" width="468" height="88" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="284" y="80" font-weight="600" fill="var(--cds-text-primary)">Spring Vault + Spring Cloud Vault</text><text x="284" y="96" font-size="11.5" fill="var(--cds-text-secondary)">SessionManager: login and token renewal</text><text x="284" y="112" font-size="11.5" fill="var(--cds-text-secondary)">SecretLeaseContainer: database leases (ROTATE or RENEW)</text><text x="284" y="128" font-size="11.5" fill="var(--cds-text-secondary)">ConfigData vault:// import, VaultOperations reads</text></g><g fill="none" stroke="var(--cds-chart-axis)" stroke-width="1.25"><path d="M244 100H268" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)"></path><path d="M502 144V176" marker-end="url(#arch-arrow)"></path><path d="M554 280V296" marker-end="url(#arch-arrow)"></path><path d="M206 368V384" marker-end="url(#arch-arrow)"></path><path d="M554 368V384" marker-end="url(#arch-arrow)"></path><path d="M206 456V472" marker-end="url(#arch-arrow)"></path><path d="M206 544V592" marker-end="url(#arch-arrow)"></path><path d="M554 544V592" marker-end="url(#arch-arrow)"></path><path d="M372 628H388" marker-end="url(#arch-arrow)"></path></g><text x="512" y="166" font-size="11.5" fill="var(--cds-text-secondary)">events and API calls</text><g><rect x="24" y="176" width="712" height="384" rx="8" fill="var(--cds-chart-reference-tint)" fill-opacity="0.5" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="40" y="198" font-weight="600" fill="var(--cds-text-primary)">common-vault-starter (auto-configured beans)</text></g><g><rect x="40" y="208" width="332" height="72" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="56" y="232" font-weight="600" fill="var(--cds-text-primary)">VaultCredentialLocationResolver</text><text x="56" y="248" font-size="11.5" fill="var(--cds-text-secondary)">Picks ROTATE or RENEW for the role</text><text x="56" y="264" font-size="11.5" fill="var(--cds-text-secondary)">during spring.config.import</text></g><g><rect x="388" y="208" width="332" height="72" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="404" y="232" font-weight="600" fill="var(--cds-text-primary)">VaultTokenLifecycleWatcher</text><text x="404" y="248" font-size="11.5" fill="var(--cds-text-secondary)">Logs in again after a dropped token;</text><text x="404" y="264" font-size="11.5" fill="var(--cds-text-secondary)">tells TokenChangeListener beans</text></g><g><rect x="40" y="296" width="332" height="72" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="56" y="320" font-weight="600" fill="var(--cds-text-primary)">StaticCredentialRefresher</text><text x="56" y="336" font-size="11.5" fill="var(--cds-text-secondary)">Static role: re-reads static-creds</text><text x="56" y="352" font-size="11.5" fill="var(--cds-text-secondary)">at ttl + 2 s, at least every 5 min</text></g><g><rect x="388" y="296" width="332" height="72" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="404" y="320" font-weight="600" fill="var(--cds-text-primary)">DatabaseCredentialRotator</text><text x="404" y="336" font-size="11.5" fill="var(--cds-text-secondary)">Dynamic role: follows the ROTATE lease,</text><text x="404" y="352" font-size="11.5" fill="var(--cds-text-secondary)">retries with back-off up to 5 min</text></g><g><rect x="40" y="384" width="680" height="72" rx="8" fill="var(--cds-chart-categorical-1)" fill-opacity="0.12" stroke="var(--cds-chart-categorical-1)" stroke-width="2"></rect><text x="56" y="408" font-weight="600" fill="var(--cds-text-primary)">DatabaseCredentialBinding</text><text x="56" y="424" font-size="11.5" fill="var(--cds-text-primary)">Keeps the last applied pair, calls the updater, then publishes</text><text x="56" y="440" font-size="11.5" fill="var(--cds-text-primary)">DatabaseCredentialsRotatedEvent</text></g><g><rect x="40" y="472" width="332" height="72" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="56" y="496" font-weight="600" fill="var(--cds-text-primary)">HikariCredentialUpdater</text><text x="56" y="512" font-size="11.5" fill="var(--cds-text-secondary)">setCredentials + softEvictConnections</text><text x="56" y="528" font-size="11.5" fill="var(--cds-text-secondary)">(or your own DatabaseCredentialUpdater)</text></g><g><rect x="388" y="472" width="332" height="72" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="404" y="496" font-weight="600" fill="var(--cds-text-primary)">RetryOnAuthFailureDataSource</text><text x="404" y="512" font-size="11.5" fill="var(--cds-text-secondary)">Static role: one login retry on</text><text x="404" y="528" font-size="11.5" fill="var(--cds-text-secondary)">SQLSTATE 28 after a Vault re-read</text></g><g><rect x="40" y="592" width="332" height="72" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="56" y="616" font-weight="600" fill="var(--cds-text-primary)">HikariCP pool</text><text x="56" y="632" font-size="11.5" fill="var(--cds-text-secondary)">Borrowed connections finish,</text><text x="56" y="648" font-size="11.5" fill="var(--cds-text-secondary)">then retire on return</text></g><g><rect x="388" y="592" width="332" height="72" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="404" y="616" font-weight="600" fill="var(--cds-text-primary)">PostgreSQL</text><text x="404" y="632" font-size="11.5" fill="var(--cds-text-secondary)">Static user (password rotated by Vault)</text><text x="404" y="648" font-size="11.5" fill="var(--cds-text-secondary)">or dynamic user (new one per lease)</text></g></svg><figcaption>component architecture · 4 packages, 8 starter classes</figcaption></figure>
+<p>Only one of the two maintainers exists at runtime: the refresher for a static role, the rotator for a dynamic one. The retry data source also calls back into the refresher for its synchronous re-read.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Package</th>
+<th>Classes</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>com.byteoasis.vault.common</code></td>
+<td><code>VaultCredentialProperties</code></td>
+<td>Binds and validates <code>vault.credential.*</code></td>
+</tr>
+<tr>
+<td><code>autoconfigure</code></td>
+<td><code>VaultCredentialLocationResolver</code>, <code>VaultCredentialAutoConfiguration</code>, <code>DatabaseRole</code></td>
+<td>ConfigData hook, bean conditions, lease-mode choice, Hikari retry wiring</td>
+</tr>
+<tr>
+<td><code>token</code></td>
+<td><code>VaultTokenLifecycleWatcher</code>, <code>TokenChangeListener</code></td>
+<td>Token re-login and change notification</td>
+</tr>
+<tr>
+<td><code>database</code></td>
+<td><code>DatabaseCredentialBinding</code>, <code>StaticCredentialRefresher</code>, <code>DatabaseCredentialRotator</code>, <code>CredentialMaintenance</code>, <code>HikariCredentialUpdater</code>, <code>RetryOnAuthFailureDataSource</code>, <code>DatabaseCredentialUpdater</code>, <code>DatabaseCredentialsRotatedEvent</code></td>
+<td>Credential lifecycle and delivery to the pool</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="startup-wiring">Startup wiring</h2>
+<p>The starter hooks into two phases: ConfigData resolution, before any bean exists, and auto-configuration, which runs after <code>VaultAutoConfiguration</code> and before Boot's <code>DataSourceAutoConfiguration</code>.</p>
+<ol>
+<li><strong>ConfigData resolution.</strong> <code>VaultCredentialLocationResolver</code> (registered in <code>spring.factories</code>, <code>@Order(0)</code>) claims only the bare <code>vault:</code> and <code>vault://</code> imports. It wraps Spring Cloud Vault's database metadata in a <code>DatabaseRole</code> that fixes the path (honouring <code>vault.credential.database.path</code>), the key mapping, and the lease mode: ROTATE for dynamic roles, RENEW for static roles. Other imports such as <code>vault://kv/my-app</code> pass through unchanged.</li>
+<li><strong>Fail-fast check.</strong> A dynamic role with <code>spring.cloud.vault.config.lifecycle.enabled=false</code> stops startup, since rotation needs a lease-aware property source.</li>
+<li><strong>Token watcher.</strong> <code>VaultTokenLifecycleWatcher</code> is created when a <code>SessionManager</code> exists and session lifecycle is enabled. It subscribes to Spring Vault's authentication events in <code>afterSingletonsInstantiated</code>.</li>
+<li><strong>Binding.</strong> <code>DatabaseCredentialBinding</code> finds the role's property source by name, reads the initial username and password from that source only, and pushes them into the <code>DatabaseCredentialUpdater</code>. Startup fails if no updater exists or the property source is missing.</li>
+<li><strong>Updater.</strong> With HikariCP on the classpath and no custom updater, <code>HikariCredentialUpdater</code> wraps the application's <code>DataSource</code>. It requires a JDBC-URL pool with no other credentials provider and no credential keys in <code>data-source-properties</code>. It also warns when Vault's connection plus read timeout is not below Hikari's <code>connection-timeout</code>.</li>
+<li><strong>Role-specific maintainer.</strong> A <code>DatabaseRole.Static</code> condition creates <code>StaticCredentialRefresher</code>; <code>DatabaseRole.Dynamic</code> creates <code>DatabaseCredentialRotator</code>.</li>
+<li><strong>Refused-login retry (static only).</strong> <code>HikariRetryConfigurer</code>, a <code>BeanPostProcessor</code>, finds the one autowire-candidate or primary <code>DataSource</code>, unwraps Spring <code>DelegatingDataSource</code> layers to reach the Hikari pool, and, if the pool has not started, installs <code>RetryOnAuthFailureDataSource</code> as its underlying driver source.</li>
+</ol>
+<h2 id="runtime-flows">Runtime flows</h2>
+<p>Three triggers drive the starter: a dropped token, a static-role timer or refused login, and a dynamic lease reaching its end. All of them finish in <code>DatabaseCredentialBinding.apply</code>, which updates the pool and then publishes the event.</p>
+<figure class="diagram"><svg viewBox="0 0 760 648" role="img" aria-label="Every credential change, scheduled or forced, ends in one binding update" font-size="13"><defs><marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--cds-chart-axis)"></path></marker></defs><text x="24" y="34" font-size="15" font-weight="600" fill="var(--cds-text-primary)">Every credential change, scheduled or forced, ends in one binding update</text><text x="24" y="62" font-size="11.5" font-weight="600" fill="var(--cds-text-secondary)">Token (every role)</text><g><rect x="24" y="74" width="216" height="56" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="40" y="98" font-weight="600" fill="var(--cds-text-primary)">Spring Vault drops a token</text><text x="40" y="114" font-size="11.5" fill="var(--cds-text-secondary)">max TTL or refused renewal</text></g><g><rect x="272" y="74" width="216" height="56" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="288" y="98" font-weight="600" fill="var(--cds-text-primary)">Eager re-login</text><text x="288" y="114" font-size="11.5" fill="var(--cds-text-secondary)">vault-token-lifecycle thread</text></g><g><rect x="520" y="74" width="216" height="56" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="536" y="98" font-weight="600" fill="var(--cds-text-primary)">New token arrives</text><text x="536" y="114" font-size="11.5" fill="var(--cds-text-secondary)">TokenChangeListener called</text></g><text x="48" y="176" font-size="11.5" font-weight="600" fill="var(--cds-text-secondary)">Static role</text><text x="396" y="176" font-size="11.5" font-weight="600" fill="var(--cds-text-secondary)">Dynamic role</text><g fill="none" stroke="var(--cds-chart-axis)" stroke-width="1.25"><path d="M240 102H272" marker-end="url(#flow-arrow)"></path><path d="M488 102H520" marker-end="url(#flow-arrow)"></path><path d="M628 130V188" marker-end="url(#flow-arrow)"></path><path d="M206 244V276" marker-end="url(#flow-arrow)"></path><path d="M554 244V276" marker-end="url(#flow-arrow)"></path><path d="M206 348V376" marker-end="url(#flow-arrow)"></path><path d="M554 348V376" marker-end="url(#flow-arrow)"></path><path d="M116 412H32V216H48" marker-end="url(#flow-arrow)"></path><path d="M654 412H728V312H712" marker-end="url(#flow-arrow)"></path><path d="M206 448V480" marker-end="url(#flow-arrow)"></path><path d="M554 448V480" marker-end="url(#flow-arrow)"></path><path d="M380 536V568" marker-end="url(#flow-arrow)"></path></g><text x="636" y="164" font-size="11.5" fill="var(--cds-text-secondary)">token changed</text><g><rect x="48" y="188" width="316" height="56" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="64" y="212" font-weight="600" fill="var(--cds-text-primary)">Timer fires</text><text x="64" y="228" font-size="11.5" fill="var(--cds-text-secondary)">at ttl + 2 s, at least every 5 min</text></g><g><rect x="48" y="276" width="316" height="72" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="64" y="300" font-weight="600" fill="var(--cds-text-primary)">Read static-creds/&lt;role&gt;</text><text x="64" y="316" font-size="11.5" fill="var(--cds-text-secondary)">also on a refused login (SQLSTATE 28),</text><text x="64" y="332" font-size="11.5" fill="var(--cds-text-secondary)">at most once per 10 s, on Hikari&#x27;s thread</text></g><g><polygon points="116,412 206,376 296,412 206,448" fill="none" stroke="var(--cds-chart-axis)" stroke-width="1.25"></polygon><text x="206" y="416" text-anchor="middle" fill="var(--cds-text-primary)">Password changed?</text></g><g><rect x="396" y="188" width="316" height="56" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="412" y="212" font-weight="600" fill="var(--cds-text-primary)">Lease hits max TTL</text><text x="412" y="228" font-size="11.5" fill="var(--cds-text-secondary)">or token changed with no new lease</text></g><g><rect x="396" y="276" width="316" height="72" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="412" y="300" font-weight="600" fill="var(--cds-text-primary)">container.rotate(secret)</text><text x="412" y="316" font-size="11.5" fill="var(--cds-text-secondary)">ROTATE mode; unregister + register</text><text x="412" y="332" font-size="11.5" fill="var(--cds-text-secondary)">if the lease can no longer rotate</text></g><g><polygon points="454,412 554,376 654,412 554,448" fill="none" stroke="var(--cds-chart-axis)" stroke-width="1.25"></polygon><text x="554" y="416" text-anchor="middle" fill="var(--cds-text-primary)">New lease delivered?</text></g><text x="40" y="440" font-size="11.5" fill="var(--cds-text-secondary)">no: plan next check</text><text x="720" y="440" text-anchor="end" font-size="11.5" fill="var(--cds-text-secondary)">no: back-off retry</text><text x="214" y="470" font-size="11.5" fill="var(--cds-text-secondary)">yes</text><text x="562" y="470" font-size="11.5" fill="var(--cds-text-secondary)">yes</text><g><rect x="48" y="480" width="664" height="56" rx="8" fill="var(--cds-chart-categorical-1)" fill-opacity="0.12" stroke="var(--cds-chart-categorical-1)" stroke-width="2"></rect><text x="64" y="504" font-weight="600" fill="var(--cds-text-primary)">DatabaseCredentialBinding.apply</text><text x="64" y="520" font-size="11.5" fill="var(--cds-text-primary)">skips an unchanged pair; keeps the old pair and retries if the updater throws</text></g><g><rect x="48" y="568" width="664" height="56" rx="8" fill="none" fill-opacity="1" stroke="var(--cds-chart-axis)" stroke-width="1.25"></rect><text x="64" y="592" font-weight="600" fill="var(--cds-text-primary)">Hikari swap, then DatabaseCredentialsRotatedEvent</text><text x="64" y="608" font-size="11.5" fill="var(--cds-text-secondary)">setCredentials + softEvictConnections; borrowed connections retire on return</text></g></svg><figcaption>runtime flows · token, static role, dynamic role</figcaption></figure>
+<p><strong>Token.</strong> Spring Vault renews the login token. When it drops one, the watcher calls <code>SessionManager.getSessionToken()</code> at once on its own thread instead of waiting for the next Vault request. With <code>retain-on-io-error</code>, a renewal that fails on I/O keeps the token. A genuinely new token notifies <code>TokenChangeListener</code> beans; the initial login and renewals do not.</p>
+<p><strong>Static role.</strong> After startup the refresher reads <code>static-creds/&lt;role&gt;</code> once more, because the <code>ttl</code> seen during <code>spring.config.import</code> is as old as the startup. When <code>ttl</code> is 0, rotation is overdue: it re-reads after 2 s, then doubles up to 5 min until the password changes. Spring Vault's own secret restart after a token change is also picked up through <code>SecretLeaseCreatedEvent</code>.</p>
+<p><strong>Dynamic role.</strong> The lease is registered in ROTATE mode, so at max TTL Spring Vault requests a new user and emits <code>SecretLeaseCreatedEvent</code>. The rotator also triggers <code>rotateNow</code> when a new token arrives without a fresh lease, and ignores late errors for leases that were already replaced.</p>
+<p><strong>Pool swap.</strong> Hikari reads credentials for each new physical connection. <code>setCredentials</code> changes the pair, and <code>softEvictConnections</code> marks idle connections for closing and borrowed ones for retirement on return, so no query is interrupted.</p>
+<h2 id="threading-and-concurrency-model">Threading and concurrency model</h2>
+<p>The starter adds two daemon threads and does one piece of blocking work on a caller's thread. Every component serialises its own state with <code>synchronized</code> instead of sharing locks.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Thread</th>
+<th>Owner</th>
+<th>Work done there</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vault-token-lifecycle</code> (single thread)</td>
+<td><code>VaultTokenLifecycleWatcher</code></td>
+<td>Eager re-login and <code>TokenChangeListener</code> callbacks, moved off the Spring Vault login lock where <code>AfterLoginEvent</code> fires</td>
+</tr>
+<tr>
+<td><code>vault-database-credentials</code> (one scheduled thread per maintainer)</td>
+<td><code>CredentialMaintenance</code></td>
+<td>Scheduled static re-reads, dynamic rotation retries, pool-update retries</td>
+</tr>
+<tr>
+<td>Spring Vault lease scheduler</td>
+<td><code>SecretLeaseContainer</code></td>
+<td>Lease events delivered to <code>DatabaseCredentialRotator</code> and <code>StaticCredentialRefresher</code></td>
+</tr>
+<tr>
+<td>Hikari connection-adder thread</td>
+<td>HikariCP</td>
+<td>A refused login runs <code>refreshAfterAuthFailure</code>, a synchronous Vault read</td>
+</tr>
+</tbody>
+</table></div>
+<p>Rules that keep this safe:</p>
+<ul>
+<li><strong>One pending task per maintainer.</strong> <code>CredentialMaintenance.schedule</code> cancels the previous task and stamps each new one with a revision number. A cancelled task that was already waiting for the lock sees a stale revision and does nothing.</li>
+<li><strong>Failures never end the chain silently.</strong> A task that throws is logged; every retry path reschedules with <code>backoff(base, failures)</code>, doubling up to 5 minutes.</li>
+<li><strong>The live pair has one owner.</strong> <code>DatabaseCredentialBinding.current</code> is <code>volatile</code> and changes only after the updater accepts the new pair, so a failed update never leaves the binding ahead of the pool.</li>
+<li><strong>Refused-login throttle.</strong> A re-read after a refused login happens at most once per <code>min-reread-interval</code> (10 s), and only when the refused password is still the current one; otherwise the newer pair is returned without calling Vault.</li>
+<li><strong>Shutdown.</strong> <code>destroy()</code> cancels pending work, shuts down executors with <code>shutdownNow</code>, and removes every listener it registered.</li>
+</ul>
+<h2 id="configuration-reference">Configuration reference</h2>
+<p>All starter properties live under <code>vault.credential</code> and are bound to the <code>VaultCredentialProperties</code> record. Every interval must be at least 1 ms, and the two key names must differ.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Default</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enabled</code></td>
+<td><code>true</code></td>
+<td>Master switch for the starter</td>
+</tr>
+<tr>
+<td><code>token.enabled</code></td>
+<td><code>true</code></td>
+<td>Create the token watcher (also needs <code>spring.cloud.vault.session.lifecycle.enabled</code>)</td>
+</tr>
+<tr>
+<td><code>token.eager-relogin</code></td>
+<td><code>true</code></td>
+<td>Log in again as soon as Spring Vault drops a token</td>
+</tr>
+<tr>
+<td><code>token.retain-on-io-error</code></td>
+<td><code>true</code></td>
+<td>Switch Spring Vault to <code>LeaseStrategy.retainOnIoError()</code></td>
+</tr>
+<tr>
+<td><code>database.enabled</code></td>
+<td><code>true</code></td>
+<td>Database features (also needs <code>spring.cloud.vault.database.enabled=true</code>)</td>
+</tr>
+<tr>
+<td><code>database.path</code></td>
+<td>none</td>
+<td>Full Vault path override; a path containing <code>/static-creds/</code> is treated as static</td>
+</tr>
+<tr>
+<td><code>database.username-key</code> / <code>password-key</code></td>
+<td><code>username</code> / <code>password</code></td>
+<td>Keys read from the Vault response</td>
+</tr>
+<tr>
+<td><code>database.rotate-on-lease-expiry</code></td>
+<td><code>true</code></td>
+<td>Dynamic role uses ROTATE mode</td>
+</tr>
+<tr>
+<td><code>database.rotate-on-token-change</code></td>
+<td><code>true</code></td>
+<td>Dynamic role re-requests credentials after a new login if none arrived</td>
+</tr>
+<tr>
+<td><code>database.retry-interval</code></td>
+<td><code>30s</code></td>
+<td>Base delay for dynamic retries</td>
+</tr>
+<tr>
+<td><code>database.static-role.read-after-rotation</code></td>
+<td><code>2s</code></td>
+<td>Added to <code>ttl</code> before the next static read</td>
+</tr>
+<tr>
+<td><code>database.static-role.max-check-interval</code></td>
+<td><code>5m</code></td>
+<td>Longest gap between static reads</td>
+</tr>
+<tr>
+<td><code>database.static-role.retry-interval</code></td>
+<td><code>30s</code></td>
+<td>Delay after a failed static read</td>
+</tr>
+<tr>
+<td><code>database.static-role.min-reread-interval</code></td>
+<td><code>10s</code></td>
+<td>Throttle for re-reads after a refused login</td>
+</tr>
+<tr>
+<td><code>database.static-role.retry-on-auth-failure</code></td>
+<td><code>true</code></td>
+<td>Install <code>RetryOnAuthFailureDataSource</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The starter also relies on Spring Cloud Vault settings: <code>spring.config.import=vault://</code>, <code>spring.cloud.vault.database.{enabled,role,backend,static-role}</code>, <code>spring.cloud.vault.config.lifecycle.enabled</code> (required for dynamic roles), and <code>connection-timeout</code> plus <code>read-timeout</code>, which should total less than Hikari's <code>connection-timeout</code>.</p>
+<h2 id="failure-modes-and-resilience">Failure modes and resilience</h2>
+<p>The starter always keeps the last pair that worked and retries in the background. Misconfiguration fails at startup; runtime faults never stop the application.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Detected by</th>
+<th>Response</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Token renewal fails on I/O</td>
+<td><code>LoginTokenRenewalFailedEvent</code> + lease strategy</td>
+<td>Token kept; Spring Vault retries at the next scheduled renewal</td>
+</tr>
+<tr>
+<td>Token dropped (max TTL, short renewal, refused)</td>
+<td><code>LoginTokenExpiredEvent</code> or renewal failure</td>
+<td>Eager re-login on <code>vault-token-lifecycle</code>; failure logged, next Vault call retries</td>
+</tr>
+<tr>
+<td>New token, but dynamic lease not restarted</td>
+<td><code>TokenChangeListener</code> with no lease since login</td>
+<td>Rotation retried after <code>retry-interval</code></td>
+</tr>
+<tr>
+<td>Dynamic lease reaches max TTL</td>
+<td><code>SecretLeaseExpiredEvent</code> / <code>SecretLeaseCreatedEvent</code></td>
+<td>ROTATE gives a new user; pool updated</td>
+</tr>
+<tr>
+<td>Dynamic rotation or read fails</td>
+<td><code>onLeaseError</code>, <code>SecretNotFoundEvent</code></td>
+<td>Back-off retry; falls back to unregister + register of the same <code>RequestedSecret</code> when the lease can no longer rotate</td>
+</tr>
+<tr>
+<td>Late error for an already-replaced lease</td>
+<td>Lease-ID comparison</td>
+<td>Ignored</td>
+</tr>
+<tr>
+<td>Vault returns blank or missing credentials</td>
+<td><code>DatabaseCredentials.of</code></td>
+<td>Pair rejected; old pair kept; recovery scheduled</td>
+</tr>
+<tr>
+<td>Pool rejects the update</td>
+<td>Exception from <code>DatabaseCredentialUpdater</code></td>
+<td>Same pair retried with back-off; binding not advanced</td>
+</tr>
+<tr>
+<td>Static read fails</td>
+<td>Exception in <code>refresh</code></td>
+<td>Retry after <code>static-role.retry-interval</code></td>
+</tr>
+<tr>
+<td>Static password rotated early (forced rotation)</td>
+<td>PostgreSQL refuses login, SQLSTATE 28xxx</td>
+<td>One synchronous re-read and one retried login, throttled to once per 10 s</td>
+</tr>
+<tr>
+<td><code>ttl</code> reaches 0 (rotation overdue)</td>
+<td><code>delayAfter</code></td>
+<td>Re-read after 2 s, then doubling up to 5 min until the password changes</td>
+</tr>
+<tr>
+<td>Event listener throws</td>
+<td><code>publishEvent</code> wrapper</td>
+<td>Logged; no rollback or second rotation</td>
+</tr>
+<tr>
+<td>No updater, missing property source, wrong pool shape, dynamic role without lifecycle</td>
+<td>Startup assertions</td>
+<td>Application fails to start with a specific message</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="security-considerations">Security considerations</h2>
+<p>No secret leaves the starter except into the pool. The guarantees come from the code paths below.</p>
+<ul>
+<li><strong>No secrets in logs.</strong> Log lines name exception classes only. <code>sanitizedStackTrace</code> prints class names and frames for the whole cause chain, never messages, because a JDBC or Vault message can echo a password.</li>
+<li><strong>Redacted value type.</strong> <code>DatabaseCredentials.toString()</code> returns <code>DatabaseCredentials[redacted]</code>.</li>
+<li><strong>No token material to listeners.</strong> <code>TokenChangeListener.onTokenChanged</code> receives only the login time.</li>
+<li><strong>Event payload.</strong> <code>DatabaseCredentialsRotatedEvent</code> carries path, old and new usernames, lease ID, TTL and reason, but no password.</li>
+<li><strong>Single source of truth.</strong> Initial credentials come only from the role's own property source, so a similarly named property from another source cannot inject a password.</li>
+<li><strong>No competing credential sources.</strong> The Hikari updater refuses pools with a <code>CredentialsProvider</code>, a JNDI or class-name data source, or <code>user</code>/<code>password</code> keys in <code>data-source-properties</code>.</li>
+<li><strong>Narrow retry.</strong> <code>RetryOnAuthFailureDataSource</code> retries one physical login on SQLSTATE class 28 only. It never replays SQL or transactions.</li>
+<li><strong>Dependency pinning.</strong> Jackson and BouncyCastle versions are pinned only in this build; consuming apps must pin them to get the same CVE fixes.</li>
+</ul>
+<h2 id="key-design-decisions">Key design decisions</h2>
+<p>Six decisions shape the starter. Each is recorded as a short ADR; all are Accepted as of commit 17e6c65.</p>
+<h3 id="adr-1-extend-spring-vault-instead-of-replacing-it">ADR-1: Extend Spring Vault instead of replacing it</h3>
+<p><strong>Decision:</strong> listen to Spring Vault's authentication and lease events and call its public APIs (<code>getSessionToken</code>, <code>rotate</code>, <code>register</code>). Never talk to Vault's auth endpoints directly.</p>
+<p><strong>Alternatives:</strong> a standalone Vault client with its own renewal loop.</p>
+<p><strong>Consequences:</strong> less code and no second token in flight. The starter depends on Spring Vault's event semantics, such as <code>AfterSecretLeaseRenewedEvent</code> also firing for a retained failed renewal, so Spring Vault upgrades need regression testing.</p>
+<h3 id="adr-2-set-the-lease-mode-during-configdata-resolution">ADR-2: Set the lease mode during ConfigData resolution</h3>
+<p><strong>Decision:</strong> a custom <code>ConfigDataLocationResolver</code> replaces the bare <code>vault://</code> location's database metadata with a ROTATE-mode <code>DatabaseRole</code>.</p>
+<p><strong>Alternatives:</strong> registering a ROTATE request later from a bean.</p>
+<p><strong>Consequences:</strong> avoids a second, independently renewed RENEW lease for the same role. The cost is coupling to Spring Cloud Vault's <code>VaultConfigDataLocationResolver</code> and its <code>DatabaseSecretBackendMetadataFactory</code>.</p>
+<h3 id="adr-3-poll-static-roles-using-vaults-ttl">ADR-3: Poll static roles using Vault's <code>ttl</code></h3>
+<p><strong>Decision:</strong> re-read <code>static-creds/&lt;role&gt;</code> at <code>ttl + 2 s</code>, capped at 5 min, plus a re-read on refused login.</p>
+<p><strong>Alternatives:</strong> fixed-interval polling only; Vault event notifications.</p>
+<p><strong>Consequences:</strong> at most about 2 s of stale credentials after a scheduled rotation, with low Vault load. A forced rotation is caught by the refused-login path rather than by polling.</p>
+<h3 id="adr-4-swap-credentials-inside-the-live-hikari-pool">ADR-4: Swap credentials inside the live Hikari pool</h3>
+<p><strong>Decision:</strong> call <code>setCredentials</code> and <code>softEvictConnections</code>. Borrowed connections finish their work and are retired on return.</p>
+<p><strong>Alternatives:</strong> recreate the <code>DataSource</code>; wrap it in a routing proxy.</p>
+<p><strong>Consequences:</strong> zero downtime and no bean replacement. Works only with a JDBC-URL Hikari pool; anything else needs a custom <code>DatabaseCredentialUpdater</code>.</p>
+<h3 id="adr-5-retry-a-refused-login-on-the-connection-thread">ADR-5: Retry a refused login on the connection thread</h3>
+<p><strong>Decision:</strong> for static roles, wrap Hikari's driver source in <code>RetryOnAuthFailureDataSource</code>, which re-reads Vault synchronously and retries the login once.</p>
+<p><strong>Alternatives:</strong> asynchronous refresh and let Hikari's own retry loop pick up new credentials.</p>
+<p><strong>Consequences:</strong> callers recover within one <code>getConnection</code> instead of failing for up to <code>max-check-interval</code>. A slow Vault now blocks a Hikari thread, hence the startup timeout warning and the 10 s throttle.</p>
+<h3 id="adr-6-one-role-per-application">ADR-6: One role per application</h3>
+<p><strong>Decision:</strong> support exactly one database role and one selected pool.</p>
+<p><strong>Alternatives:</strong> a map of roles to pools.</p>
+<p><strong>Consequences:</strong> simple binding and bean conditions. Applications with several databases must supply their own updaters or wait for a future version.</p>
+<h2 id="testing-strategy">Testing strategy</h2>
+<p><code>mvn verify</code> runs unit tests and Docker-based integration tests against Vault 1.20 and PostgreSQL 17 through Testcontainers. GitHub Actions runs it on every push and pull request with Temurin 21. Integration tests skip when Docker is not available.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Level</th>
+<th>What it proves</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CredentialMaintenanceTest</code></td>
+<td>Unit</td>
+<td>Scheduling, cancellation by revision, back-off cap</td>
+</tr>
+<tr>
+<td><code>StaticCredentialRefresherTest</code></td>
+<td>Unit</td>
+<td><code>ttl</code>-based delays, overdue doubling, refused-login throttle</td>
+</tr>
+<tr>
+<td><code>RetryOnAuthFailureDataSourceTest</code></td>
+<td>Unit</td>
+<td>One retry on SQLSTATE 28 only; suppressed-exception chaining</td>
+</tr>
+<tr>
+<td><code>VaultTokenLifecycleWatcherTest</code></td>
+<td>Unit</td>
+<td>Re-login on drop, I/O retention, listener notification on token change only</td>
+</tr>
+<tr>
+<td><code>StaticRoleIntegrationTest</code></td>
+<td>Integration</td>
+<td>A role rotated every 20 s is followed; a forced rotation recovers; a second <code>vault://kv/...</code> import still loads</td>
+</tr>
+<tr>
+<td><code>DynamicRoleIntegrationTest</code></td>
+<td>Integration</td>
+<td>A new database user takes over when the lease reaches max TTL</td>
+</tr>
+</tbody>
+</table></div>
+<p>Not covered today: <code>HikariRetryConfigurer</code> pool selection with several <code>DataSource</code> beans, a custom <code>DatabaseCredentialUpdater</code>, and token expiry end to end against a real Vault.</p>
+<h2 id="risks-limitations-and-open-questions">Risks, limitations and open questions</h2>
+<p>The largest risk is coupling to Spring Vault and Spring Cloud Vault internals; the rest are known limits with documented workarounds.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Risk or limit</th>
+<th>Impact</th>
+<th>Mitigation or next step</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Depends on Spring Cloud Vault internals (<code>DatabaseSecretBackendMetadataFactory</code>, resolver subclassing, event ordering)</td>
+<td>A minor Spring Cloud upgrade could break startup or rotation</td>
+<td>Keep integration tests on every dependency bump; pin <code>spring-cloud-dependencies</code></td>
+</tr>
+<tr>
+<td>Synchronous Vault read on a Hikari thread</td>
+<td>A slow Vault can exhaust connection waits during a forced rotation</td>
+<td>Startup warning; 10 s throttle; keep Vault timeouts below Hikari's</td>
+</tr>
+<tr>
+<td>Pools behind non-Spring proxies are not unwrapped</td>
+<td>Refused-login retry missing unless the pool is still unstarted</td>
+<td>Expose the raw <code>HikariDataSource</code>, or supply a <code>DatabaseCredentialUpdater</code></td>
+</tr>
+<tr>
+<td>One role, one pool</td>
+<td>Multi-database apps are unsupported</td>
+<td>Open question: is a role-to-pool map worth the extra configuration surface?</td>
+</tr>
+<tr>
+<td>No metrics</td>
+<td>Rotation health visible only in logs and events</td>
+<td>Open question: add Micrometer counters for rotations, failures and last-success time</td>
+</tr>
+<tr>
+<td>Dynamic roles have no refused-login retry</td>
+<td>A user revoked early in Vault causes failures until the next lease event</td>
+<td>Open question: extend ADR-5 to dynamic roles via <code>rotateNow</code></td>
+</tr>
+<tr>
+<td>Version 0.1.0-SNAPSHOT</td>
+<td>API (<code>DatabaseCredentialUpdater</code>, <code>TokenChangeListener</code>, event record) may still change</td>
+<td>Decide which types are public API before 1.0</td>
+</tr>
+</tbody>
+</table></div>
+</article>
+<footer>Written from the source of <a href="https://github.com/byte-oasis/common-vault-starter">byte-oasis/common-vault-starter</a> at commit 17e6c65. See also the <a href="common-vault-starter.html">interactive guide</a> and the <a href="common-vault-starter-presentations.html">two presentations</a>.</footer>
+</main>
+</body>
+</html>
