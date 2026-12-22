@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>common-vault-starter, step by step</title>
+<meta name="description" content="How common-vault-starter keeps a Spring Boot app connected when its Vault token or database password changes, told as five step-by-step stories.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#faf9f5,#262624);
+  --card:light-dark(#ffffff,#30302e);
+  --soft:light-dark(#f0eee6,#1f1e1d);
+  --ink:light-dark(#141413,#f5f4ee);
+  --mut:light-dark(#5e5d59,#b7b5a9);
+  --line:light-dark(rgba(20,20,19,.12),rgba(245,244,238,.14));
+  --line2:light-dark(rgba(20,20,19,.28),rgba(245,244,238,.32));
+  --acc:light-dark(#185fa5,#85b7eb);
+  --accb:light-dark(#e7f0fb,#172a40);
+  --serif:"Source Serif 4",Georgia,serif;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  /* tokens used inside the diagrams */
+  --cds-text-primary:var(--ink);
+  --cds-text-secondary:var(--mut);
+  --cds-chart-axis:light-dark(#a8a69c,#6f6d66);
+  --cds-chart-categorical-1:var(--acc);
+  --cds-chart-reference-tint:var(--soft);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.65 var(--sans);overflow-x:clip}
+a{color:var(--acc)}
+.wrap{max-width:860px;margin:0 auto;padding:40px 22px 80px}
+h1,h2,h3{font-family:var(--serif);font-weight:500;line-height:1.18;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,44px);margin:8px 0 10px}
+h2{font-size:clamp(23px,3.4vw,30px);margin:56px 0 14px;padding-top:20px;border-top:1px solid var(--line)}
+h3{font-size:20px;margin:30px 0 8px}
+.kicker{font:600 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
+.byline{color:var(--mut);font-size:14px;margin:0 0 24px}
+nav.toc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin:0 0 8px}
+nav.toc strong{font:600 13px var(--sans);color:var(--mut)}
+nav.toc ol{margin:8px 0 0;padding-left:20px;columns:2;column-gap:28px;font-size:14.5px}
+@media (max-width:620px){nav.toc ol{columns:1}}
+p,ul,ol{margin:0 0 14px}
+li>p{margin:0 0 6px}
+code{font:13.5px/1.4 var(--mono);background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+h3 code{font-size:.85em}
+.table-wrap{overflow-x:auto;margin:6px 0 18px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.5}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:600;background:var(--soft)}
+tr:last-child td{border-bottom:0}
+td code{font-size:12.5px}
+figure.diagram{margin:22px 0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+figure.diagram svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+figure.diagram figcaption{color:var(--mut);font-size:13px;text-align:center;margin-top:6px}
+footer{margin-top:56px;color:var(--mut);font-size:13.5px;border-top:1px solid var(--line);padding-top:16px}
+
+:root{--good:light-dark(#3b6d11,#97c459);--warn:light-dark(#854f0b,#efb14b);--bad:light-dark(#a32d2d,#f09595)}
+.tabs,.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stepper{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:18px 0}
+.stepper button{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line2);background:transparent;color:var(--ink);font:500 14px/1.3 var(--sans);text-align:left;cursor:pointer}
+.stepper button[aria-pressed=true],.stepper button.go{border-color:var(--acc);background:var(--accb)}
+.stepper button:disabled{opacity:.45;cursor:default}
+.stepper button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.chip{display:inline-block;margin:14px 0 8px;padding:3px 11px;border-radius:12px;border:1px solid currentColor;font-size:13px;font-weight:600}
+.chip.good{color:var(--good)}.chip.warn{color:var(--warn)}
+.stepper svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+.say{min-height:3.3em;margin:10px 0 12px}.count{color:var(--mut);font-size:13.5px}
+@media (max-width:560px){.scroll{overflow-x:auto}.scroll svg{min-width:640px}}
+details{margin:0 0 14px}summary{cursor:pointer;color:var(--acc);min-height:32px}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header>
+<div class="kicker">Explainer · common-vault-starter</div>
+<h1>common-vault-starter, step by step</h1>
+<p class="byline"><time datetime="2026-12-22">22 December 2026</time> · Version 0.1.0-SNAPSHOT (commit 17e6c65) · Java 21, Spring Boot 4.2</p>
+<nav class="toc" aria-label="Contents"><strong>Contents</strong><ol><li><a href="#idea">The idea in one picture</a></li><li><a href="#flows">What happens when…</a></li><li><a href="#startup">What happens at startup</a></li><li><a href="#parts">Who does what in the code</a></li><li><a href="#failures">When something fails</a></li><li><a href="#decisions">Why it is built this way</a></li><li><a href="#limits">Known limits</a></li></ol></nav>
+</header>
+<article>
+<h2 id="idea">The idea in one picture</h2>
+<p><strong>Spring Vault does the Vault work. The starter listens to it, then tells the connection pool to switch.</strong> An app can then outlive its Vault token and its database password without a restart.</p>
+<figure class="diagram"><div class="scroll" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on small screens"><svg viewBox="0 0 760 560" role="img" aria-label="The starter sits between Spring Vault and the connection pool" font-size="13"><defs><marker id="ctx-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--cds-chart-axis)"/></marker></defs><text x="24" y="30" font-size="15" font-weight="600" fill="var(--ink)">The starter sits between Spring Vault and the connection pool</text><rect x="250" y="52" width="260" height="72" rx="8" fill="var(--card)" stroke="var(--cds-chart-axis)" stroke-width="1.25"/><text x="380.0" y="79" text-anchor="middle" font-weight="600" fill="var(--ink)">Vault</text><text x="380.0" y="100" text-anchor="middle" font-size="11.5" fill="var(--mut)">issues tokens and database logins</text><rect x="24" y="172" width="712" height="268" rx="8" fill="var(--soft)" stroke="var(--cds-chart-axis)"/><text x="40" y="196" font-weight="600" fill="var(--ink)">Spring Boot app</text><rect x="40" y="212" width="188" height="88" rx="8" fill="var(--card)" stroke="var(--cds-chart-axis)" stroke-width="1.25"/><text x="134.0" y="239" text-anchor="middle" font-weight="600" fill="var(--ink)">Spring Vault</text><text x="134.0" y="260" text-anchor="middle" font-size="11.5" fill="var(--mut)">logs in, renews tokens,</text><text x="134.0" y="277" text-anchor="middle" font-size="11.5" fill="var(--mut)">tracks leases</text><rect x="290" y="212" width="188" height="88" rx="8" fill="var(--accb)" stroke="var(--acc)" stroke-width="2"/><text x="384.0" y="239" text-anchor="middle" font-weight="600" fill="var(--ink)">common-vault-starter</text><text x="384.0" y="260" text-anchor="middle" font-size="11.5" fill="var(--mut)">spots changes, recovers</text><text x="384.0" y="277" text-anchor="middle" font-size="11.5" fill="var(--mut)">from failures</text><rect x="540" y="212" width="180" height="88" rx="8" fill="var(--card)" stroke="var(--cds-chart-axis)" stroke-width="1.25"/><text x="630.0" y="239" text-anchor="middle" font-weight="600" fill="var(--ink)">HikariCP pool</text><text x="630.0" y="260" text-anchor="middle" font-size="11.5" fill="var(--mut)">opens connections with</text><text x="630.0" y="277" text-anchor="middle" font-size="11.5" fill="var(--mut)">the current login</text><rect x="540" y="356" width="180" height="64" rx="8" fill="var(--card)" stroke="var(--cds-chart-axis)" stroke-width="1.25"/><text x="630.0" y="383" text-anchor="middle" font-weight="600" fill="var(--ink)">Application code</text><text x="630.0" y="404" text-anchor="middle" font-size="11.5" fill="var(--mut)">borrows connections</text><rect x="290" y="356" width="188" height="64" rx="8" fill="var(--card)" stroke="var(--cds-chart-axis)" stroke-width="1.25"/><text x="384.0" y="383" text-anchor="middle" font-weight="600" fill="var(--ink)">Your event listeners</text><text x="384.0" y="404" text-anchor="middle" font-size="11.5" fill="var(--mut)">optional</text><rect x="250" y="480" width="260" height="60" rx="8" fill="var(--card)" stroke="var(--cds-chart-axis)" stroke-width="1.25"/><text x="380.0" y="507" text-anchor="middle" font-weight="600" fill="var(--ink)">PostgreSQL</text><text x="380.0" y="528" text-anchor="middle" font-size="11.5" fill="var(--mut)">checks each new login</text><g fill="none" stroke="var(--cds-chart-axis)" stroke-width="1.25"><path d="M190 212V104H250" marker-end="url(#ctx-a)" marker-start="url(#ctx-a)"/><path d="M384 212V124" marker-end="url(#ctx-a)"/><path d="M228 256H290" marker-end="url(#ctx-a)"/><path d="M478 256H540" marker-end="url(#ctx-a)"/><path d="M384 300V356" marker-end="url(#ctx-a)"/><path d="M630 356V300" marker-end="url(#ctx-a)"/><path d="M720 256H748V508H510" marker-end="url(#ctx-a)"/><path d="M250 72H12V508H250" stroke-dasharray="4 4" marker-end="url(#ctx-a)"/></g><text x="180" y="134" text-anchor="end" font-size="11.5" fill="var(--mut)">login, renew,</text><text x="180" y="150" text-anchor="end" font-size="11.5" fill="var(--mut)">fetch logins</text><text x="394" y="152" text-anchor="start" font-size="11.5" fill="var(--mut)">re-reads a static role</text><text x="259" y="246" text-anchor="middle" font-size="11.5" fill="var(--mut)">events</text><text x="509" y="246" text-anchor="middle" font-size="11.5" fill="var(--mut)">login</text><text x="394" y="333" text-anchor="start" font-size="11.5" fill="var(--mut)">rotated</text><text x="24" y="63" text-anchor="start" font-size="11.5" fill="var(--mut)">changes passwords, makes users</text></svg></div><figcaption>Solid lines are the app’s own calls. The dashed line is Vault managing database users.</figcaption></figure>
+<p>Spring Vault already logs in, renews tokens and tracks leases. The starter fills three gaps around it:</p>
+<ul>
+<li><strong>Token:</strong> it asks for a new login as soon as Spring Vault drops the old token, instead of waiting for the next Vault request.</li>
+<li><strong>Credentials:</strong> it follows each password or user change in Vault, for one static or dynamic database role.</li>
+<li><strong>Pool:</strong> it gives HikariCP the new login and retires old connections as they are returned.</li>
+</ul>
+<p>A <strong>static role</strong> is one fixed database user whose password Vault changes. A <strong>dynamic role</strong> gives the app a new database user each time, for a limited period. An app uses one or the other.</p>
+<h2 id="flows">What happens when…</h2>
+<p>Pick a situation and step through it. Times shown are the defaults.</p>
+<div class="stepper" id="stepper"><noscript>This part needs JavaScript. The text version is just below.</noscript></div><details><summary>Read all five as text</summary><h3>1. Password changes on schedule</h3><p>Works.</p><ol><li><strong>The starter → Vault:</strong> “What is the password?” At startup the starter reads the static role itself, because the first read may already be old.</li><li><strong>Vault → The starter:</strong> “A, and it changes in 3 minutes” Vault answers with the password and the time left until the next change.</li><li><strong>The starter:</strong> Set a timer. The starter waits for the time left plus 2 seconds, and never longer than 5 minutes.</li><li><strong>The starter → Vault:</strong> “And now?” It reads the role again just after the change.</li><li><strong>Vault → The starter:</strong> “Password B” If the password were still the same, nothing would be touched and the timer would be set again.</li><li><strong>The starter → Connection pool:</strong> “Use B from now on” New connections log in with B.</li><li><strong>Connection pool:</strong> Retire old connections. Idle connections close. Borrowed ones finish their work and close when they are returned.</li></ol><h3>2. Password is changed by hand</h3><p>Works, but a caller waits.</p><ol><li><strong>Vault:</strong> Changed early. An operator forces a new password, so the starter's timer is now wrong.</li><li><strong>Connection pool:</strong> Login refused. PostgreSQL refuses the next new connection because the pool still has the old password.</li><li><strong>Connection pool → The starter:</strong> “Password A was refused” The pool asks the starter for help on the thread that wanted the connection.</li><li><strong>The starter → Vault:</strong> “What is the password now?” The starter asks at most once every 10 seconds, so a burst of failures does not flood Vault.</li><li><strong>Vault → The starter:</strong> “Password B” The caller is still waiting at this point. A slow Vault can use up its time limit.</li><li><strong>The starter → Connection pool:</strong> “Use B and try once more” The login is retried once. SQL and transactions are never retried.</li></ol><h3>3. Database user reaches its end</h3><p>Works.</p><ol><li><strong>Spring Vault → Vault:</strong> “I need a database user” With a dynamic role, Spring Vault asks for a user while the app starts.</li><li><strong>Vault → Spring Vault:</strong> “User A, for a limited time” Spring Vault keeps extending user A until Vault will not extend it further.</li><li><strong>Spring Vault → Vault:</strong> “A is near its end, one more” Spring Vault asks for a replacement before A ends, because the starter marked the role for rotation.</li><li><strong>Vault → Spring Vault:</strong> “Here is user B” Vault creates a separate database user, so A and B exist side by side for a short time.</li><li><strong>Spring Vault → The starter:</strong> “There is a new user: B” This signal is what the starter listens for.</li><li><strong>The starter → Connection pool:</strong> “Use B from now on” New connections log in as B. Connections opened as A close when they are returned.</li></ol><h3>4. Vault token reaches its end</h3><p>Works.</p><ol><li><strong>Spring Vault → Vault:</strong> “Please extend my token” Spring Vault renews the token regularly.</li><li><strong>Vault → Spring Vault:</strong> “No, it reached its limit” A token has a longest life. After that Vault refuses to extend it.</li><li><strong>Spring Vault → The starter:</strong> “I dropped the token” Without the starter, nothing would happen until the next request to Vault.</li><li><strong>The starter → Spring Vault:</strong> “Log in again now” The starter asks straight away. A network error is different: then the old token is kept.</li><li><strong>Spring Vault → Vault:</strong> “New login, please” Spring Vault logs in with the method the app is configured to use.</li><li><strong>Vault → Spring Vault:</strong> “Here is a new token” Spring Vault can now also fetch its secrets again.</li><li><strong>The starter:</strong> Got a new user too?. For a dynamic role, the starter requests a rotation after 30 seconds if no new user has arrived since the login.</li></ol><h3>5. Vault is down at the wrong time</h3><p>Works, but only if Vault returns in time.</p><ol><li><strong>Spring Vault → Vault:</strong> “A is near its end, one more” A dynamic user needs replacing.</li><li><strong>Vault:</strong> No answer. Vault is unreachable, so there is no new user.</li><li><strong>Spring Vault → The starter:</strong> “The request failed” The pool keeps user A, which still works until it expires.</li><li><strong>The starter:</strong> Wait, then retry. Waits start at about 30 seconds and grow after each failure, up to 5 minutes.</li><li><strong>The starter → Spring Vault:</strong> “Try again” If the old request can no longer be rotated, the starter registers it again from scratch.</li><li><strong>Vault → Spring Vault:</strong> “Here is user B” Vault is back. If the outage lasts longer than user A, new connections fail until this step.</li><li><strong>The starter → Connection pool:</strong> “Use B from now on” The pool switches, and later failures start from the short wait again.</li></ol></details>
+<p>Stories 1 and 2 are about static roles, 3 and 5 about dynamic roles, and 4 applies to both.</p>
+<h2 id="startup">What happens at startup</h2>
+<ol type="1">
+<li>Spring Boot processes <code>spring.config.import</code>. The starter claims only the bare <code>vault://</code> (or <code>vault:</code>) import, so <code>vault://kv/my-app</code> can sit beside it.</li>
+<li>It chooses how the database role will be tracked <strong>before the first read</strong>. Changing that later would leave a second lease running for the same database.</li>
+<li>Spring Vault reads the role and exposes the username and password as properties.</li>
+<li>The starter checks that a supported pool and the Vault properties exist, then gives the pool its first login.</li>
+<li>The static refresher or the dynamic rotator starts, and the token watcher begins listening.</li>
+</ol>
+<h2 id="parts">Who does what in the code</h2>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th>Part</th>
+<th>Job</th>
+<th>Class</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Startup hook</td>
+<td>Runs when <code>vault://</code> is imported and marks a dynamic role for rotation</td>
+<td><code>VaultCredentialLocationResolver</code>, <code>DatabaseRole</code></td>
+</tr>
+<tr class="even">
+<td>Wiring</td>
+<td>Creates only the parts the configuration needs; stops startup when something is missing</td>
+<td><code>VaultCredentialAutoConfiguration</code></td>
+</tr>
+<tr class="odd">
+<td>Token watcher</td>
+<td>Asks for a new login when a token is dropped, then tells listeners</td>
+<td><code>VaultTokenLifecycleWatcher</code></td>
+</tr>
+<tr class="even">
+<td>Credential holder</td>
+<td>Keeps the last pair applied, skips unchanged pairs, publishes the rotation event</td>
+<td><code>DatabaseCredentialBinding</code></td>
+</tr>
+<tr class="odd">
+<td>Static refresher</td>
+<td>Re-reads a static role on a timer and after a refused login</td>
+<td><code>StaticCredentialRefresher</code></td>
+</tr>
+<tr class="even">
+<td>Dynamic rotator</td>
+<td>Follows lease events and recovers when a rotation fails</td>
+<td><code>DatabaseCredentialRotator</code></td>
+</tr>
+<tr class="odd">
+<td>Pool updater</td>
+<td>Changes HikariCP's login and retires old connections</td>
+<td><code>HikariCredentialUpdater</code></td>
+</tr>
+<tr class="even">
+<td>Login retry</td>
+<td>Retries one refused login with a fresh password, static roles only</td>
+<td><code>RetryOnAuthFailureDataSource</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Every setting and its default is listed in the <a href="common-vault-starter-architecture.html#configuration-reference">architecture reference</a>.</p>
+<h2 id="failures">When something fails</h2>
+<p>The starter keeps the last login that worked and tries again in the background.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th>Failure</th>
+<th>What the starter does</th>
+<th>What the app notices</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Vault properties or a supported pool are missing at startup</td>
+<td>Stops startup with a specific message</td>
+<td>It does not start</td>
+</tr>
+<tr class="even">
+<td>Token renewal fails on the network</td>
+<td>Keeps the token for the next renewal</td>
+<td>Nothing while the token is valid</td>
+</tr>
+<tr class="odd">
+<td>New login fails after a token is dropped</td>
+<td>Logs an error; the next Vault request tries again</td>
+<td>Nothing while the database login is valid</td>
+</tr>
+<tr class="even">
+<td>Static read fails</td>
+<td>Keeps the password and retries every 30 s</td>
+<td>New connections fail if the password has already changed</td>
+</tr>
+<tr class="odd">
+<td>Dynamic rotation fails</td>
+<td>Keeps the user and retries with growing waits, up to 5 min</td>
+<td>New connections fail once that user expires</td>
+</tr>
+<tr class="even">
+<td>Pool rejects a new login</td>
+<td>Dynamic: tries the same pair again with growing waits. Static: reads again after 30 s</td>
+<td>The pool keeps the old login</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>One rule to remember:</strong> after a refused static login, the app's own connection thread waits for Vault. Keep Vault's connection and read timeouts together below HikariCP's connection timeout. The defaults are 20 s against 30 s, and the starter warns at startup if the rule is broken.</p>
+<h2 id="decisions">Why it is built this way</h2>
+<p>The reasons come from the code and its comments; the alternatives are this note's own comparison.</p>
+<div class="table-wrap"><table>
+
+<thead>
+<tr class="header">
+<th>Choice</th>
+<th>Why</th>
+<th>Instead of</th>
+<th>Price</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Let Spring Vault own logins and leases</td>
+<td>Two parts never renew the same token</td>
+<td>A separate Vault client</td>
+<td>Depends on Spring Vault's events and their order</td>
+</tr>
+<tr class="even">
+<td>Choose rotation during the import</td>
+<td>Avoids a second lease for the same role</td>
+<td>Registering the role again later</td>
+<td>Extends a Spring Cloud Vault class, so upgrades need care</td>
+</tr>
+<tr class="odd">
+<td>Read static roles on a timer</td>
+<td>They have no lease, only a time until the next change</td>
+<td>Waiting for a login to fail</td>
+<td>One read per app at least every 5 min</td>
+</tr>
+<tr class="even">
+<td>Also retry one refused login</td>
+<td>Covers passwords changed outside the schedule</td>
+<td>The timer alone, up to 5 min late</td>
+<td>An app thread can wait on Vault</td>
+</tr>
+<tr class="odd">
+<td>Change the running pool</td>
+<td>Queries finish; no second pool</td>
+<td>Building and swapping a new pool</td>
+<td>Long-borrowed connections keep the old login</td>
+</tr>
+<tr class="even">
+<td>One role, one pool</td>
+<td>Ownership of each login stays clear</td>
+<td>A registry of roles and pools</td>
+<td>Apps with several databases are not covered</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="limits">Known limits</h2>
+<ul>
+<li><strong>First dynamic retry can be late.</strong> An error and an expiry event for the same failure each count, so the first wait can be 60 s instead of 30 s. This comes from reading the code and has not been reproduced.</li>
+<li><strong>Work happens while a lock is held.</strong> A slow Vault or a slow event listener delays rotation, and refused logins queue behind it.</li>
+<li><strong>No metrics or health check.</strong> A stalled rotation shows only in the logs until connections fail.</li>
+<li><strong>Turning off <code>rotate-on-lease-expiry</code> leaves a gap.</strong> The rotator then ignores the end of a lease, so it does not replace an expired user.</li>
+<li><strong>Tested with PostgreSQL only.</strong> The login retry looks for SQLSTATE class 28; a driver that reports refused logins differently gets no retry.</li>
+<li><strong>Failure paths are lightly tested.</strong> The main static and dynamic rotations run against real Vault and PostgreSQL, but the dynamic recovery code has no unit tests.</li>
+</ul>
+</article>
+<footer>Written from the source of common-vault-starter at commit 17e6c65. For class-level detail, see the <a href="common-vault-starter-architecture.html">architecture reference</a>.</footer>
+</main>
+<script>
+(() => {
+  const stories = [{"name": "1. Password changes on schedule", "chip": "Works", "tone": "good", "steps": [["T", "V", "What is the password?", "At startup the starter reads the static role itself, because the first read may already be old."], ["V", "T", "A, and it changes in 3 minutes", "Vault answers with the password and the time left until the next change."], ["T", "", "Set a timer", "The starter waits for the time left plus 2 seconds, and never longer than 5 minutes."], ["T", "V", "And now?", "It reads the role again just after the change."], ["V", "T", "Password B", "If the password were still the same, nothing would be touched and the timer would be set again."], ["T", "P", "Use B from now on", "New connections log in with B."], ["P", "", "Retire old connections", "Idle connections close. Borrowed ones finish their work and close when they are returned."]]}, {"name": "2. Password is changed by hand", "chip": "Works, but a caller waits", "tone": "warn", "steps": [["V", "", "Changed early", "An operator forces a new password, so the starter's timer is now wrong."], ["P", "", "Login refused", "PostgreSQL refuses the next new connection because the pool still has the old password.", 1], ["P", "T", "Password A was refused", "The pool asks the starter for help on the thread that wanted the connection."], ["T", "V", "What is the password now?", "The starter asks at most once every 10 seconds, so a burst of failures does not flood Vault."], ["V", "T", "Password B", "The caller is still waiting at this point. A slow Vault can use up its time limit."], ["T", "P", "Use B and try once more", "The login is retried once. SQL and transactions are never retried."]]}, {"name": "3. Database user reaches its end", "chip": "Works", "tone": "good", "steps": [["S", "V", "I need a database user", "With a dynamic role, Spring Vault asks for a user while the app starts."], ["V", "S", "User A, for a limited time", "Spring Vault keeps extending user A until Vault will not extend it further."], ["S", "V", "A is near its end, one more", "Spring Vault asks for a replacement before A ends, because the starter marked the role for rotation."], ["V", "S", "Here is user B", "Vault creates a separate database user, so A and B exist side by side for a short time."], ["S", "T", "There is a new user: B", "This signal is what the starter listens for."], ["T", "P", "Use B from now on", "New connections log in as B. Connections opened as A close when they are returned."]]}, {"name": "4. Vault token reaches its end", "chip": "Works", "tone": "good", "steps": [["S", "V", "Please extend my token", "Spring Vault renews the token regularly."], ["V", "S", "No, it reached its limit", "A token has a longest life. After that Vault refuses to extend it.", 1], ["S", "T", "I dropped the token", "Without the starter, nothing would happen until the next request to Vault."], ["T", "S", "Log in again now", "The starter asks straight away. A network error is different: then the old token is kept."], ["S", "V", "New login, please", "Spring Vault logs in with the method the app is configured to use."], ["V", "S", "Here is a new token", "Spring Vault can now also fetch its secrets again."], ["T", "", "Got a new user too?", "For a dynamic role, the starter requests a rotation after 30 seconds if no new user has arrived since the login."]]}, {"name": "5. Vault is down at the wrong time", "chip": "Works, but only if Vault returns in time", "tone": "warn", "steps": [["S", "V", "A is near its end, one more", "A dynamic user needs replacing."], ["V", "", "No answer", "Vault is unreachable, so there is no new user.", 1], ["S", "T", "The request failed", "The pool keeps user A, which still works until it expires."], ["T", "", "Wait, then retry", "Waits start at about 30 seconds and grow after each failure, up to 5 minutes."], ["T", "S", "Try again", "If the old request can no longer be rotated, the starter registers it again from scratch."], ["V", "S", "Here is user B", "Vault is back. If the outage lasts longer than user A, new connections fail until this step."], ["T", "P", "Use B from now on", "The pool switches, and later failures start from the short wait again."]]}];
+  const small = matchMedia('(max-width: 560px)');
+  let X, W;
+  const cols = [['V', 'Vault', 'holds the secrets'], ['S', 'Spring Vault', 'does the Vault work'], ['T', 'The starter', 'listens, then acts'], ['P', 'Connection pool', 'logs in to PostgreSQL']];
+  const root = document.getElementById('stepper');
+  const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const mark = (id, c) => `<marker id="sq-${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`;
+  let story = 0, step = 0;
+  root.innerHTML = `<div class="tabs">${stories.map((s, i) => `<button type="button" data-story="${i}">${esc(s.name)}</button>`).join('')}</div><span class="chip"></span><div class="pic"></div><p class="say" aria-live="polite"></p><div class="ctl"><button type="button" data-go="-1">Back</button><button type="button" data-go="1" class="go">Next</button><span class="count"></span></div>`;
+  const q = s => root.querySelector(s);
+  function draw() {
+    const m = small.matches; W = m ? 380 : 560;
+    X = m ? {V: 42, S: 138, T: 236, P: 333} : {V: 70, S: 210, T: 350, P: 490};
+    const s = stories[story], last = s.steps.length - 1, cur = s.steps[step];
+    root.querySelectorAll('[data-story]').forEach((b, i) => b.setAttribute('aria-pressed', i === story));
+    q('.chip').textContent = s.chip; q('.chip').className = 'chip ' + s.tone;
+    const H = 86 + last * 47 + 24;
+    const rows = s.steps.slice(0, step + 1).map(([a, b, t, , bad], i) => {
+      const now = i === step, y = 86 + i * 47, w = t.length * 7.2 + 20;
+      const c = bad ? 'var(--bad)' : now ? 'var(--acc)' : 'var(--cds-chart-axis)', id = bad ? 'b' : now ? 'n' : 'o';
+      const cx = Math.max(w / 2 + 2, Math.min(W - 2 - w / 2, b ? (X[a] + X[b]) / 2 : X[a]));
+      const words = `fill="var(--${now ? 'ink' : 'mut'})" text-anchor="middle" font-weight="${now ? 600 : 400}"`;
+      return b
+        ? `<rect x="${cx - w / 2}" y="${y - 23}" width="${w}" height="18" fill="var(--card)"/><text x="${cx}" y="${y - 9}" ${words}>${esc(t)}</text><line x1="${X[a]}" x2="${X[b] + (X[b] > X[a] ? -2 : 2)}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="${now ? 2 : 1.25}" marker-end="url(#sq-${id})"/>`
+        : `<rect x="${cx - w / 2}" y="${y - 23}" width="${w}" height="28" rx="6" fill="var(--card)" stroke="${c}" stroke-width="${now ? 2 : 1.25}"/><text x="${cx}" y="${y - 4}" ${words}>${esc(t)}</text>`;
+    }).join('');
+    q('.pic').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(s.name)}, step ${step + 1}: ${esc(cur[2])}" font-size="13"><defs>${mark('n', 'var(--acc)')}${mark('o', 'var(--cds-chart-axis)')}${mark('b', 'var(--bad)')}</defs>${cols.map(([k, n, r]) => `${m ? n.split(' ').map((w, i) => `<text x="${X[k]}" y="${18 + 17 * i}" text-anchor="middle" font-size="14" font-weight="600" fill="var(--ink)">${w}</text>`).join('') : `<text x="${X[k]}" y="20" text-anchor="middle" font-size="14" font-weight="600" fill="var(--ink)">${n}</text><text x="${X[k]}" y="38" text-anchor="middle" font-size="11.5" fill="var(--mut)">${r}</text>`}<line x1="${X[k]}" x2="${X[k]}" y1="48" y2="${H - 6}" stroke="var(--line)"/>`).join('')}${rows}</svg>`;
+    q('.say').textContent = cur[3];
+    q('[data-go="-1"]').disabled = step === 0;
+    q('.go').textContent = step === last ? 'Start again' : 'Next';
+    q('.count').textContent = `Step ${step + 1} of ${last + 1}`;
+  }
+  root.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.story) { story = +b.dataset.story; step = 0; }
+    else { step += +b.dataset.go; if (step >= stories[story].steps.length) step = 0; }
+    draw();
+  });
+  small.addEventListener('change', draw);
+  draw();
+})();
+</script>
+</body>
+</html>
